@@ -9,6 +9,8 @@ splitting long cloze notes), with a review dialog before anything is written.
 
 - [`spec.md`](spec.md) — the requirements
 - [`docs/proposal.md`](docs/proposal.md) — architecture, transition rules, milestones, open questions
+- [`docs/proposal_responses.md`](docs/proposal_responses.md) — decisions on the first draft, plus real note samples
+- [`docs/field-html.md`](docs/field-html.md) — what field HTML actually looks like and how it is parsed
 - [`docs/anki-api-notes.md`](docs/anki-api-notes.md) — Anki API facts this design depends on, with source references
 
 ## Layout
