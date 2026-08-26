@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Build output
+dist/
+*.ankiaddon
+
+# Anki runtime files that land in the addon folder when symlinked
+src/meta.json
+src/user_files/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

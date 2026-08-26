@@ -1,0 +1,48 @@
+# anki-addon
+
+A custom [Anki](https://apps.ankiweb.net/) add-on. Targets Anki 23.10+ (Qt6).
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | The add-on package itself — this is the folder Anki loads. |
+| `src/__init__.py` | Entry point; Anki imports it at startup. |
+| `src/manifest.json` | Add-on metadata (name, version, minimum Anki version). |
+| `src/config.json` | Default user config, editable in Anki via Tools → Add-ons → Config. |
+| `src/config.md` | Help text shown next to the config editor. |
+| `tools/link.ps1` | Symlinks `src/` into your Anki add-ons folder for live development. |
+| `tools/build.ps1` | Packages `src/` into `dist/anki_addon.ankiaddon` for distribution. |
+
+## Development
+
+Anki ships its own Python, so the add-on runs against Anki's bundled `anki`/`aqt`.
+Installing them locally is only for editor autocompletion and tests:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+```
+
+Link the source folder into Anki (run with Anki closed; symlink creation needs
+Windows Developer Mode or an elevated shell):
+
+```powershell
+.\tools\link.ps1
+```
+
+Restart Anki after every code change — add-ons are imported once at startup.
+
+## Building a release
+
+```powershell
+.\tools\build.ps1
+```
+
+Produces `dist/anki_addon.ankiaddon`, installable via Tools → Add-ons → Install
+from file, or uploadable to AnkiWeb.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
