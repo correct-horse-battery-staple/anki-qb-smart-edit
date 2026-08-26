@@ -1,6 +1,15 @@
 # anki-addon
 
-A custom [Anki](https://apps.ankiweb.net/) add-on. Targets Anki 23.10+ (Qt6).
+A custom [Anki](https://apps.ankiweb.net/) add-on. Targets Anki 23.10+ (Qt6);
+developed against 26.08.1.
+
+**Smart Edit** — one keystroke in the editor that rewrites the current note into
+its next form (front/back → cloze, splitting extra info onto its own cards,
+splitting long cloze notes), with a review dialog before anything is written.
+
+- [`spec.md`](spec.md) — the requirements
+- [`docs/proposal.md`](docs/proposal.md) — architecture, transition rules, milestones, open questions
+- [`docs/anki-api-notes.md`](docs/anki-api-notes.md) — Anki API facts this design depends on, with source references
 
 ## Layout
 
