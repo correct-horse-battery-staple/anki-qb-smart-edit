@@ -1,0 +1,57 @@
+"""What a transition is.
+
+A transition is a pure function from one note to the notes that should replace
+it. It never touches the collection, never decides which deck anything lands in
+and never saves anything — that is the shell's job (`anki_io.py`). Adding a
+fourth transition is one file plus one line in the registry.
+
+`description` is load-bearing: the dialog shows it as the rule it is about to
+apply, and `applies()` returns the same kind of prose when it declines, which is
+what the editor's indicator puts in its tooltip. The behaviour and its
+documentation therefore cannot drift apart.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from .note_view import NoteView
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """Whether a transition offers itself, and if not, why not."""
+
+    ok: bool
+    reason: str = ""
+
+    def __bool__(self) -> bool:
+        return self.ok
+
+    @staticmethod
+    def yes() -> Verdict:
+        return Verdict(True)
+
+    @staticmethod
+    def no(reason: str) -> Verdict:
+        return Verdict(False, reason)
+
+
+@dataclass(frozen=True)
+class Output:
+    """One note a transition produced, and what should be done with it."""
+
+    note: NoteView
+    action: str  # "replace" — rewrite the original, keeping id, tags, history
+    #              "new"     — add a note
+
+
+class Transition(Protocol):
+    id: str
+    label: str
+    description: str
+
+    def applies(self, note: NoteView) -> Verdict: ...
+
+    def run(self, note: NoteView) -> list[Output]: ...
