@@ -93,7 +93,12 @@ class ReviewDialog(QDialog):
         rule.setWordWrap(True)
         layout.addWidget(rule)
 
-        nav = QHBoxLayout()
+        # The whole row is about choosing between results, so with one result
+        # there is nothing for it to say: no result to move to, and unticking
+        # the only card would just be Cancel by another name.
+        self.nav = QWidget()
+        nav = QHBoxLayout(self.nav)
+        nav.setContentsMargins(0, 0, 0, 0)
         self.previous_button = QPushButton("◀")
         self.next_button = QPushButton("▶")
         self.position_label = QLabel()
@@ -109,7 +114,8 @@ class ReviewDialog(QDialog):
         nav.addWidget(self.include_box)
         nav.addStretch()
         nav.addWidget(self.action_label)
-        layout.addLayout(nav)
+        self.nav.setVisible(len(self.notes) > 1)
+        layout.addWidget(self.nav)
 
         editor_widget = QWidget(self)
         layout.addWidget(editor_widget, stretch=1)
