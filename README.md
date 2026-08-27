@@ -45,6 +45,17 @@ Windows Developer Mode or an elevated shell):
 
 Restart Anki after every code change — add-ons are imported once at startup.
 
+## Tests
+
+`src/core/` imports nothing from Anki, so its tests run against plain Python:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+The fixtures in `tests/samples.py` are real note HTML, copied verbatim from
+[`docs/proposal_responses.md`](docs/proposal_responses.md).
+
 ## Building a release
 
 ```powershell

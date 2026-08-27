@@ -81,8 +81,15 @@ class _Token:
     bold: bool = False
     italic: bool = False
     underline: bool = False
-    # Block-level elements open when this token was emitted, outermost first.
-    containers: tuple[str, ...] = ()
+    # Elements open when this token was emitted, outermost first, as
+    # (tag name, the source text of the opening tag). Carried so a block's
+    # source slice can be rebalanced: reopen what was open at its start, close
+    # what is still open at its end.
+    open_tags: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def containers(self) -> tuple[str, ...]:
+        return tuple(name for name, _src in self.open_tags if name in BLOCK_TAGS)
 
     @property
     def is_blank(self) -> bool:
@@ -97,18 +104,23 @@ def _visible(text: str) -> str:
 def tokenize(html: str) -> list[_Token]:
     """Flatten `html` into the token stream described in field-html.md §2."""
     tokens: list[_Token] = []
-    formatting: list[str] = []  # open inline tags
-    containers: list[str] = []  # open block-level tags
+    open_stack: list[tuple[str, str]] = []  # (tag name, opening tag source)
     pos = 0
     length = len(html)
 
     def flags() -> dict[str, bool]:
-        open_tags = {INLINE_TAGS[t] for t in formatting}
+        styles = {INLINE_TAGS[name] for name, _src in open_stack if name in INLINE_TAGS}
         return {
-            "bold": "bold" in open_tags,
-            "italic": "italic" in open_tags,
-            "underline": "underline" in open_tags,
+            "bold": "bold" in styles,
+            "italic": "italic" in styles,
+            "underline": "underline" in styles,
         }
+
+    def close(name: str) -> None:
+        for index in range(len(open_stack) - 1, -1, -1):
+            if open_stack[index][0] == name:
+                del open_stack[index]
+                return
 
     while pos < length:
         if html[pos] != "<":
@@ -120,7 +132,7 @@ def tokenize(html: str) -> list[_Token]:
                     pos,
                     end,
                     text=html[pos:end],
-                    containers=tuple(containers),
+                    open_tags=tuple(open_stack),
                     **flags(),
                 )
             )
@@ -130,7 +142,7 @@ def tokenize(html: str) -> list[_Token]:
         match = _TAG_RE.match(html, pos)
         if match is None:  # a stray '<' in the text
             tokens.append(
-                _Token("text", pos, pos + 1, text="<", containers=tuple(containers), **flags())
+                _Token("text", pos, pos + 1, text="<", open_tags=tuple(open_stack), **flags())
             )
             pos += 1
             continue
@@ -139,42 +151,36 @@ def tokenize(html: str) -> list[_Token]:
         tag_end = match.end()
 
         if name in OPAQUE_TAGS and not closing:
-            close = html.find(f"</{name}>", tag_end)
-            end = length if close == -1 else close + len(name) + 3
+            closer = html.find(f"</{name}>", tag_end)
+            end = length if closer == -1 else closer + len(name) + 3
             tokens.append(
-                _Token("opaque", pos, end, text=html[pos:end], containers=tuple(containers))
+                _Token("opaque", pos, end, text=html[pos:end], open_tags=tuple(open_stack))
             )
             pos = end
         elif name in OPAQUE_VOID_TAGS:
             tokens.append(
-                _Token("opaque", pos, tag_end, text=match.group(0), containers=tuple(containers))
+                _Token("opaque", pos, tag_end, text=match.group(0), open_tags=tuple(open_stack))
             )
             pos = tag_end
         elif name == "br":
-            tokens.append(_Token("break", pos, tag_end, containers=tuple(containers)))
+            tokens.append(_Token("break", pos, tag_end, open_tags=tuple(open_stack)))
             pos = tag_end
         elif name == "hr":
-            tokens.append(_Token("rule", pos, tag_end, containers=tuple(containers)))
+            tokens.append(_Token("rule", pos, tag_end, open_tags=tuple(open_stack)))
             pos = tag_end
         elif name in INLINE_TAGS:
             if closing:
-                if name in formatting:
-                    formatting.reverse()
-                    formatting.remove(name)
-                    formatting.reverse()
+                close(name)
             else:
-                formatting.append(name)
+                open_stack.append((name, match.group(0)))
             pos = tag_end
         elif name in BLOCK_TAGS:
             if closing:
-                if name in containers:
-                    containers.reverse()
-                    containers.remove(name)
-                    containers.reverse()
+                close(name)
             else:
-                containers.append(name)
+                open_stack.append((name, match.group(0)))
             # Entering or leaving a block-level element is a break either way.
-            tokens.append(_Token("break", pos, tag_end, containers=tuple(containers)))
+            tokens.append(_Token("break", pos, tag_end, open_tags=tuple(open_stack)))
             pos = tag_end
         else:
             pos = tag_end  # unknown tag: contributes nothing to the stream
@@ -187,12 +193,68 @@ def tokenize(html: str) -> list[_Token]:
 # --------------------------------------------------------------------------
 
 
+def _same_formatting(a: Run, b: Run) -> bool:
+    return (a.bold, a.italic, a.underline) == (b.bold, b.italic, b.underline)
+
+
+def _wrap(text: str, run: Run) -> str:
+    for flag, tag in (("underline", "u"), ("italic", "i"), ("bold", "b")):
+        if getattr(run, flag):
+            text = f"<{tag}>{text}</{tag}>"
+    return text
+
+
+def _render(items: list[Run | Opaque | SoftBreak]) -> str:
+    out: list[str] = []
+    index = 0
+    while index < len(items):
+        item = items[index]
+        if isinstance(item, SoftBreak):
+            out.append("<br>")
+            index += 1
+        elif isinstance(item, Opaque):
+            out.append(item.raw)
+            index += 1
+        else:
+            # Adjacent runs sharing formatting share one pair of tags.
+            end = index
+            texts: list[str] = []
+            while (
+                end < len(items)
+                and isinstance(items[end], Run)
+                and _same_formatting(items[end], item)
+            ):
+                texts.append(items[end].text)
+                end += 1
+            out.append(_wrap("".join(texts), item))
+            index = end
+    return "".join(out)
+
+
 @dataclass
 class Block:
-    """One paragraph: runs, plus the soft line breaks between them."""
+    """One paragraph: runs, plus the soft line breaks between them.
+
+    `raw` is the source this block was parsed from, rebalanced so it stands on
+    its own. A block that no transition has touched is written back out from
+    `raw` verbatim; a block built or edited in code has `raw` of None and is
+    rebuilt from its items instead.
+    """
 
     items: list[Run | Opaque | SoftBreak] = field(default_factory=list)
     style: str = "br"  # "br" | "div" — the container it was written in
+    raw: str | None = None
+
+    def html(self) -> str:
+        """This block as field HTML, wrapper included."""
+        if self.raw is not None:
+            return self.raw
+        rendered = _render(self.items)
+        return f"<div>{rendered}</div>" if self.style == "div" else rendered
+
+    def rewritten(self, items: list[Run | Opaque | SoftBreak]) -> Block:
+        """A copy with new contents, which will therefore be rebuilt, not copied."""
+        return Block(items=list(items), style=self.style)
 
     @property
     def runs(self) -> list[Run | Opaque]:
@@ -227,6 +289,11 @@ class Doc:
         divs = sum(1 for b in self.blocks if b.style == "div")
         return "div" if divs * 2 > len(self.blocks) else "br"
 
+    def html(self) -> str:
+        """The whole field, blocks joined in the document's dominant style."""
+        separator = "<div><br></div>" if self.style == "div" else "<br><br>"
+        return separator.join(block.html() for block in self.blocks)
+
 
 def _item_for(token: _Token) -> Run | Opaque:
     if token.kind == "opaque":
@@ -234,10 +301,24 @@ def _item_for(token: _Token) -> Run | Opaque:
     return Run(token.text, token.bold, token.italic, token.underline)
 
 
+def _rebalanced_source(html: str, first: _Token, last: _Token) -> str:
+    """`html` between two tokens, with unbalanced tags reopened and closed.
+
+    A block can begin inside tags opened before it (`<b>These devices</b>…`) and
+    end inside tags closed after it (`<b>this value<br></b>`). Reopening the
+    first and closing the second makes the slice stand alone. When neither is
+    needed the result is the original characters, unchanged.
+    """
+    prefix = "".join(source for _name, source in first.open_tags)
+    suffix = "".join(f"</{name}>" for name, _source in reversed(last.open_tags))
+    return prefix + html[first.start : last.end] + suffix
+
+
 def parse(html: str) -> Doc:
     """Parse field HTML into blocks."""
     doc = Doc()
     current: Block | None = None
+    spans: list[list[_Token]] = []
     pending_breaks = 0
 
     for token in tokenize(html):
@@ -256,9 +337,14 @@ def parse(html: str) -> Doc:
             style = "div" if token.containers else "br"
             current = Block(style=style)
             doc.blocks.append(current)
+            spans.append([])
         elif pending_breaks == 1:
             current.items.append(SoftBreak())
         pending_breaks = 0
         current.items.append(_item_for(token))
+        spans[-1].append(token)
+
+    for block, tokens in zip(doc.blocks, spans):
+        block.raw = _rebalanced_source(html, tokens[0], tokens[-1])
 
     return doc
