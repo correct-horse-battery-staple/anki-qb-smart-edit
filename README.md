@@ -23,7 +23,9 @@ splitting long cloze notes), with a review dialog before anything is written.
 | `src/config.json` | Default user config, editable in Anki via Tools → Add-ons → Config. |
 | `src/config.md` | Help text shown next to the config editor. |
 | `tools/link.ps1` | Symlinks `src/` into your Anki add-ons folder for live development. |
-| `tools/build.ps1` | Packages `src/` into `dist/anki_addon.ankiaddon` for distribution. |
+| `src/core/` | The rules, importing nothing from Anki — testable with plain pytest. |
+| `src/anki_io.py`, `src/ui/` | The shell: everything that touches the collection or Qt. |
+| `tools/build.ps1` | Packages `src/` into `dist/smart_edit.ankiaddon` for distribution. |
 
 ## Development
 
@@ -62,7 +64,7 @@ The fixtures in `tests/samples.py` are real note HTML, copied verbatim from
 .\tools\build.ps1
 ```
 
-Produces `dist/anki_addon.ankiaddon`, installable via Tools → Add-ons → Install
+Produces `dist/smart_edit.ankiaddon`, installable via Tools → Add-ons → Install
 from file, or uploadable to AnkiWeb.
 
 ## License

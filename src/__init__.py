@@ -1,37 +1,112 @@
-"""Entry point loaded by Anki when the add-on is enabled.
+"""Smart Edit — the Anki entry point.
 
-Anki imports this module once at startup, so keep the work here to registering
-hooks and menu actions; anything heavier belongs in a lazily imported module.
+Deliberately boring: it wires hooks to the flow in `ui/` and does nothing else.
+Anki imports this file once, at startup, so every change needs a restart.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from aqt import mw
+from aqt import gui_hooks, mw
 from aqt.qt import QAction, qconnect
-from aqt.utils import showInfo
+from aqt.utils import showText, tooltip
 
+from . import anki_io
 from .consts import ADDON_NAME
+from .core.config import Config
+from .ui.flow import run_on_note
+from .ui.reviewer import run_from_reviewer
 
 
-def get_config() -> dict[str, Any]:
-    return mw.addonManager.getConfig(__name__) or {}
+def load_config() -> Config:
+    """Read config.json fresh each time, so edits take effect without a restart."""
+    return Config(mw.addonManager.getConfig(__name__) or {})
 
 
-def on_menu_action() -> None:
-    config = get_config()
-    showInfo(config.get("greeting", "Hello from the add-on!"), title=ADDON_NAME)
+# --- editor ----------------------------------------------------------------
+
+
+def run_from_editor(editor: Any) -> None:
+    """Flush the webview first, then act on the note as it now stands.
+
+    Reading `editor.note` without flushing transforms whatever the note looked
+    like before you started typing, which is the classic way an add-on like this
+    goes wrong.
+    """
+
+    def then() -> None:
+        note_id = anki_io.note_id_of(editor)
+        if note_id is None:
+            tooltip("Smart Edit: add this note first, then edit it.")
+            return
+        note = mw.col.get_note(note_id)
+        run_on_note(
+            mw,
+            editor.parentWindow,
+            note,
+            load_config(),
+            card=getattr(editor, "card", None),
+        )
+
+    editor.call_after_note_saved(then)
+
+
+def on_editor_shortcuts(shortcuts: list[tuple], editor: Any) -> None:
+    shortcuts.append((load_config().shortcut, lambda: run_from_editor(editor)))
+
+
+def on_editor_buttons(buttons: list[str], editor: Any) -> None:
+    # Discoverability: the shortcut is the fast path, the button is how you
+    # remember the feature exists. addButton flushes the note for us.
+    if not hasattr(editor, "addButton"):
+        return
+    buttons.append(
+        editor.addButton(
+            icon=None,
+            cmd="smart_edit",
+            func=run_from_editor,
+            tip=f"{ADDON_NAME} ({load_config().shortcut})",
+            label="SE",
+        )
+    )
+
+
+# --- reviewer --------------------------------------------------------------
+
+
+def on_state_shortcuts(state: str, shortcuts: list[tuple]) -> None:
+    config = load_config()
+    if state == "review" and config.enable_in_reviewer:
+        shortcuts.append((config.shortcut, lambda: run_from_reviewer(mw, config)))
+
+
+# --- debug helper ----------------------------------------------------------
+
+
+def show_field_html() -> None:
+    """Dump the current card's field HTML. The one survivor of the M0 tooling."""
+    card = getattr(mw.reviewer, "card", None)
+    if card is None:
+        tooltip("Smart Edit: start a review to inspect a note.")
+        return
+    note = card.note()
+    dump = "\n\n".join(f"--- {name} ---\n{value}" for name, value in note.items())
+    showText(dump, parent=mw, title=f"{ADDON_NAME}: field HTML", copyBtn=True)
 
 
 def setup_menu() -> None:
-    if not get_config().get("show_menu_item", True):
-        return
-    action = QAction(ADDON_NAME, mw)
-    qconnect(action.triggered, on_menu_action)
+    action = QAction(f"{ADDON_NAME}: show field HTML", mw)
+    qconnect(action.triggered, show_field_html)
     mw.form.menuTools.addAction(action)
 
 
-# mw is None when the module is imported outside of the Anki GUI (e.g. tests).
-if mw is not None:
+def setup() -> None:
+    gui_hooks.editor_did_init_shortcuts.append(on_editor_shortcuts)
+    gui_hooks.editor_did_init_buttons.append(on_editor_buttons)
+    gui_hooks.state_shortcuts_will_change.append(on_state_shortcuts)
     setup_menu()
+
+
+if mw is not None:
+    setup()

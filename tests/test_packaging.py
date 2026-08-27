@@ -1,0 +1,56 @@
+"""Checks on the files Anki reads, and on the modules pytest cannot import.
+
+`src/__init__.py`, `anki_io.py` and `ui/*` import aqt, so they cannot be
+imported here. Compiling them at least catches a syntax error before Anki does,
+which matters because an add-on that fails to import is silently disabled.
+"""
+
+import ast
+import json
+import py_compile
+from pathlib import Path
+
+from core.config import DEFAULTS
+
+SRC = Path(__file__).resolve().parent.parent / "src"
+
+
+def test_config_json_matches_the_defaults_in_code():
+    on_disk = json.loads((SRC / "config.json").read_text(encoding="utf-8"))
+
+    assert on_disk == DEFAULTS
+
+
+def test_every_configurable_key_is_documented():
+    documented = (SRC / "config.md").read_text(encoding="utf-8")
+
+    for key in DEFAULTS:
+        assert key in documented, key
+
+
+def test_the_manifest_is_valid():
+    manifest = json.loads((SRC / "manifest.json").read_text(encoding="utf-8"))
+
+    assert manifest["package"].isidentifier()
+    assert manifest["name"]
+    assert isinstance(manifest["min_point_version"], int)
+
+
+def test_every_module_compiles():
+    for path in sorted(SRC.rglob("*.py")):
+        py_compile.compile(str(path), doraise=True)
+
+
+def test_core_imports_nothing_from_anki():
+    """The rule the whole design rests on, checked rather than trusted."""
+    for path in sorted((SRC / "core").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            else:
+                continue
+            for name in names:
+                assert not name.split(".")[0] in {"anki", "aqt"}, f"{path}: {name}"

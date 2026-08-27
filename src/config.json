@@ -1,4 +1,16 @@
 {
-  "greeting": "Hello from the add-on!",
-  "show_menu_item": true
+  "shortcut": "Ctrl+Shift+E",
+  "enable_in_reviewer": true,
+  "reviewer_after_apply": "redisplay",
+  "show_indicator": true,
+  "cloze_notetype": "Cloze",
+  "field_roles": {
+    "*": { "front": "Front", "back": "Back" },
+    "Cloze": { "text": "Text", "extra": "Back Extra" }
+  },
+  "block_separators": { "hr": true, "double_break": true },
+  "marker_tags": { "enabled": true, "prefix": "smart-edit", "tag_replaced": true },
+  "t1": { "extra_bold": "cloze", "back_tail": "back_extra", "on_history_loss": "warn" },
+  "t2": { "split_long_blocks": false, "long_block_chars": 200 },
+  "t3": { "min_blocks": 3 }
 }
