@@ -32,14 +32,14 @@ def to_view(note: Note, config: Config) -> NoteView:
     """The transitions' view of an Anki note."""
     notetype = note.note_type()
     names = field_names(notetype)
+    is_cloze = notetype["type"] == CLOZE_NOTETYPE_KIND
     return NoteView(
         notetype=notetype["name"],
         fields={name: note[name] for name in names},
-        roles=config.roles_for(
-            notetype["name"], names, is_cloze=notetype["type"] == CLOZE_NOTETYPE_KIND
-        ),
+        roles=config.roles_for(notetype["name"], names, is_cloze=is_cloze),
         tags=list(note.tags),
         note_id=int(note.id) or None,
+        is_cloze=is_cloze,
     )
 
 

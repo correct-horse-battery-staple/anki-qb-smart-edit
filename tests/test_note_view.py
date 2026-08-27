@@ -27,9 +27,22 @@ def test_a_mapped_but_missing_field_reads_as_empty():
     assert note.extra == ""
 
 
-def test_a_note_is_a_cloze_note_when_it_has_a_text_role():
-    assert NoteView("Cloze", {"Text": ""}, CLOZE_ROLES).is_cloze
+def test_whether_a_note_is_cloze_comes_from_anki_not_from_the_field_roles():
+    # Config decides which field plays which role; only Anki knows whether the
+    # notetype actually generates cloze cards. A front/back note must never be
+    # treated as a cloze note because someone mapped a text role onto it.
+    assert NoteView("Cloze", {"Text": ""}, CLOZE_ROLES, is_cloze=True).is_cloze
+    assert not NoteView("Odd basic", {"Text": ""}, CLOZE_ROLES, is_cloze=False).is_cloze
+
+
+def test_a_note_is_not_cloze_unless_it_is_said_to_be():
     assert not NoteView("Basic", {"Front": ""}, BASIC_ROLES).is_cloze
+
+
+def test_with_fields_carries_the_cloze_flag():
+    note = NoteView("Cloze", {"Text": "a"}, CLOZE_ROLES, is_cloze=True)
+
+    assert note.with_fields(text="b").is_cloze
 
 
 def test_with_fields_returns_a_copy_leaving_the_original_alone():

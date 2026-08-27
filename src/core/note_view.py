@@ -31,10 +31,12 @@ class NoteView:
     roles: FieldRoles
     tags: list[str] = field(default_factory=list)
     note_id: int | None = None
-
-    @property
-    def is_cloze(self) -> bool:
-        return self.roles.text is not None
+    # Whether the notetype generates cloze cards. This comes from Anki, not from
+    # the field roles: the roles are configuration and can be wrong or absent,
+    # while the notetype's kind is a fact. Defaults to False so a caller that
+    # forgets to set it disables the cloze transitions rather than misfiring
+    # them on a front/back note.
+    is_cloze: bool = False
 
     def get(self, role: str) -> str:
         """The field playing `role`, or "" if the notetype has no such field."""
@@ -73,4 +75,5 @@ class NoteView:
             roles=self.roles,
             tags=list(self.tags),
             note_id=self.note_id,
+            is_cloze=self.is_cloze,
         )

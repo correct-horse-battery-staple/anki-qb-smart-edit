@@ -80,6 +80,14 @@ def _applied(count: int, on_applied: Callable[[], None] | None) -> None:
 
 
 def _why_not(verdicts: list[tuple[Any, Any]]) -> str:
-    """The tooltip shown when nothing applies: every rule and why it declined."""
-    lines = [f"{transition.label}: {verdict.reason}" for transition, verdict in verdicts]
-    return "Smart Edit has nothing to offer here.<br>" + "<br>".join(lines)
+    """The tooltip shown when nothing applies: every rule and why it declined.
+
+    Worded so the verdict cannot be misread as a suggestion — listing a cloze
+    rule under a front/back note otherwise looks like the add-on thinks the note
+    might be one.
+    """
+    lines = [
+        f"&nbsp;&nbsp;✗ {transition.label} — {verdict.reason}"
+        for transition, verdict in verdicts
+    ]
+    return "<b>Smart Edit: no change applies to this note.</b><br>" + "<br>".join(lines)

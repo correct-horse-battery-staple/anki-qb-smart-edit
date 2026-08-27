@@ -18,6 +18,7 @@ def cloze_note(text, extra="", tags=None):
         CLOZE_ROLES,
         tags=list(tags or []),
         note_id=1,
+        is_cloze=True,
     )
 
 
@@ -26,6 +27,22 @@ def cloze_note(text, extra="", tags=None):
 
 def test_does_not_apply_to_a_front_back_note():
     note = NoteView("Basic", {"Front": "q", "Back": "a"}, BASIC_ROLES)
+
+    verdict = T3.applies(note)
+
+    assert not verdict.ok
+    assert "cloze" in verdict.reason
+
+
+def test_does_not_apply_when_anki_says_the_notetype_is_not_cloze():
+    # A front/back note with a paragraph-heavy field, and a config that maps a
+    # text role onto it. It is still not a cloze note.
+    note = NoteView(
+        "Basic",
+        {"Text": "one<br><br>two<br><br>three"},
+        CLOZE_ROLES,
+        is_cloze=False,
+    )
 
     verdict = T3.applies(note)
 
