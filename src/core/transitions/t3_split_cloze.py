@@ -19,8 +19,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .. import cloze, html_model
+from .. import cloze, html_model, normalize
+from ..html_model import Doc
 from ..note_view import NoteView
+from ..proposal import Part, Proposal
 from ..transition import Output, Verdict
 
 
@@ -49,18 +51,29 @@ class SplitCloze:
         return Verdict.yes()
 
     def run(self, note: NoteView) -> list[Output]:
-        blocks = html_model.parse(note.text).blocks
-        key, secondaries = blocks[0], blocks[1:]
+        return self.propose(note).outputs()
 
-        outputs: list[Output] = []
-        for secondary in secondaries:
-            text = cloze.renumber(html_model.Doc(blocks=[key, secondary]).html())
-            if not cloze.find_markers(text):
-                continue  # Anki would generate no cards from this pairing
-            if not outputs:
-                outputs.append(Output(note.with_fields(text=text), "replace"))
-            else:
-                new = note.with_fields(text=text)
-                new.note_id = None
-                outputs.append(Output(new, "new"))
-        return outputs
+    def propose(self, note: NoteView) -> Proposal:
+        blocks = html_model.parse(note.text).blocks
+
+        def assemble(shared: str, selected: list[str]) -> list[Output]:
+            outputs: list[Output] = []
+            for html in selected:
+                text = normalize.assemble_cloze(shared, html)
+                if not cloze.find_markers(text):
+                    continue  # Anki would generate no cards from this pairing
+                result = note.with_fields(text=text)
+                if not outputs:
+                    outputs.append(Output(result, "replace"))
+                else:
+                    result.note_id = None
+                    outputs.append(Output(result, "new"))
+            return outputs
+
+        return Proposal(
+            shared=Doc(blocks=blocks[:1]).html(),
+            shared_label="Key fact, repeated on every card",
+            part_label="Card",
+            parts=[Part(Doc(blocks=[block]).html()) for block in blocks[1:]],
+            assemble=assemble,
+        )

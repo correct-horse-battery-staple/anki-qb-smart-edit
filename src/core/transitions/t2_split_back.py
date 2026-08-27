@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from .. import html_model
 from ..html_model import Block, Doc, SoftBreak
 from ..note_view import NoteView
+from ..proposal import Part, Proposal
 from ..transition import Output, Verdict
 
 
@@ -75,16 +76,33 @@ class SplitBack:
         return Verdict.yes()
 
     def run(self, note: NoteView) -> list[Output]:
-        blocks = html_model.parse(note.back).blocks
-        answer = Doc(blocks=blocks[:1]).html()
+        return self.propose(note).outputs()
 
-        outputs = [Output(note.with_fields(back=answer), "replace")]
-        for block in blocks[1:]:
-            for piece in self._pieces(block):
-                new = note.with_fields(front=Doc(blocks=[piece]).html(), back=answer)
+    def propose(self, note: NoteView) -> Proposal:
+        blocks = html_model.parse(note.back).blocks
+
+        def assemble(answer: str, selected: list[str]) -> list[Output]:
+            # Trimming the original is the point of the change, not one of the
+            # choices: it happens even if no new cards are wanted.
+            outputs = [Output(note.with_fields(back=answer), "replace")]
+            for front in selected:
+                new = note.with_fields(front=front, back=answer)
                 new.note_id = None
                 outputs.append(Output(new, "new"))
-        return outputs
+            return outputs
+
+        parts = [
+            Part(Doc(blocks=[piece]).html())
+            for block in blocks[1:]
+            for piece in self._pieces(block)
+        ]
+        return Proposal(
+            shared=Doc(blocks=blocks[:1]).html(),
+            shared_label="Answer, kept on the original card",
+            part_label="New card asking for it",
+            parts=parts,
+            assemble=assemble,
+        )
 
     def _pieces(self, block: Block) -> list[Block]:
         """A long extra paragraph broken up further, if that was asked for.

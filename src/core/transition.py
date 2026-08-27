@@ -14,7 +14,7 @@ documentation therefore cannot drift apart.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from .note_view import NoteView
 
@@ -58,4 +58,10 @@ class Transition(Protocol):
 
     def applies(self, note: NoteView) -> Verdict: ...
 
-    def run(self, note: NoteView) -> list[Output]: ...
+    def propose(self, note: NoteView) -> Any:
+        """The change as the dialog draws it. See core/proposal.py."""
+        ...
+
+    def run(self, note: NoteView) -> list[Output]:
+        """Every note this would write, with nothing unticked. `propose` first."""
+        ...

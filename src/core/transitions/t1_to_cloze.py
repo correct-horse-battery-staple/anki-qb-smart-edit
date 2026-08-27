@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from .. import cloze, html_model
 from ..html_model import Block, Doc, Opaque, Run, SoftBreak
 from ..note_view import FieldRoles, NoteView
+from ..proposal import Part, Proposal
 from ..transition import Output, Verdict
 
 Item = Run | Opaque | SoftBreak
@@ -123,22 +124,39 @@ class ToCloze:
         )
 
     def run(self, note: NoteView) -> list[Output]:
+        return self.propose(note).outputs()
+
+    def propose(self, note: NoteView) -> Proposal:
         answer, extra = self._split_back(note.back)
         text = self._rewrite_front(note.front, answer)
-        return [
-            Output(
-                note=NoteView(
-                    notetype=self.cloze_notetype,
-                    fields=self._fields(text, extra),
-                    roles=self.cloze_roles,
-                    tags=list(note.tags),
-                    note_id=note.note_id,
-                    is_cloze=True,
-                ),
-                action="replace",
-                convert_to=self.cloze_notetype,
-            )
-        ]
+
+        def assemble(_shared: str, selected: list[str]) -> list[Output]:
+            if not selected:
+                return []
+            return [
+                Output(
+                    note=NoteView(
+                        notetype=self.cloze_notetype,
+                        fields=self._fields(selected[0], extra),
+                        roles=self.cloze_roles,
+                        tags=list(note.tags),
+                        note_id=note.note_id,
+                        is_cloze=True,
+                    ),
+                    action="replace",
+                    convert_to=self.cloze_notetype,
+                )
+            ]
+
+        # Nothing is shared, because there is only ever one card: the note
+        # itself, rewritten. The tick box is there to say "no, leave it".
+        return Proposal(
+            shared="",
+            shared_label="",
+            part_label="The note, rewritten as a cloze",
+            parts=[Part(text)],
+            assemble=assemble,
+        )
 
     def _skip(self, items: list[Item]) -> bool:
         """Whether a marked run other than the pronoun should be left alone.
