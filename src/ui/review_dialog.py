@@ -1,17 +1,15 @@
-"""The accept/reject dialog: what will be made, and which parts of it you want.
+"""The accept/reject dialog: look the results over, edit them, then apply.
 
-The shape of the dialog comes from the shape of the change. Every transition
-produces cards that share something — the key fact repeated on each card, or the
-answer the original keeps — plus a list of parts, each of which may or may not
-become a card. So the shared text is shown once at the top, and each part gets a
-box with a tick.
+The editing widget is Anki's own editor, so formatting, cloze buttons and media
+handling come for free. It is constructed in ADD_CARDS mode deliberately: in
+that mode the editor never writes to the collection by itself (see
+`editor_legacy.py`, `if not self.addMode: self._save_current_note()`), which is
+what lets the dialog hold unsaved notes and write nothing until Apply.
 
-Editing is Anki's own editor, one pane at the bottom, driven by whichever box you
-pressed Edit on. A box holds a *fragment* rather than a note, so the pane edits a
-scratch note that is never added to the collection: the fragment goes into its
-first field, and that field is read back when you move on. The editor is built in
-ADD_CARDS mode, which is what stops it writing to the collection by itself (see
-`editor_legacy.py`, `if not self.addMode: self._save_current_note()`).
+Each result also carries a tick. Untick one and it is not written: the results a
+transition proposes are a suggestion, and the third card off a long note is often
+not worth having. Unticking the result marked "replaces the original" leaves the
+original note exactly as it was.
 """
 
 from __future__ import annotations
@@ -20,23 +18,20 @@ from collections.abc import Callable
 from typing import Any
 
 import aqt
+from anki.notes import Note
 from aqt.qt import (
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
-    QFrame,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QScrollArea,
-    Qt,
     QVBoxLayout,
     QWidget,
     qconnect,
 )
 from aqt.utils import restoreGeom, saveGeom
 
-from ..core.proposal import Proposal
 from ..core.transition import Output
 
 GEOM_KEY = "smart_edit_review"
@@ -47,69 +42,47 @@ def _editor_class() -> Any:
     return getattr(aqt.editor, "Editor", None) or aqt.editor.NewEditor
 
 
-class BlockView(QWidget):
-    """One piece of text: a preview, and a button that opens it for editing."""
-
-    def __init__(self, html: str, on_edit: Callable[[BlockView], None]) -> None:
-        super().__init__()
-        self.html = html
-        self.on_edit = on_edit
-
-        self.label = QLabel(html)
-        self.label.setTextFormat(Qt.TextFormat.RichText)
-        self.label.setWordWrap(True)
-        self.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-
-        self.button = QPushButton("Edit")
-        self.button.setCheckable(True)
-        # Sized from its own text rather than a guessed pixel width: Anki's
-        # button padding varies with the theme, and a fixed width clips the label.
-        self.button.setMinimumWidth(self.button.sizeHint().width() + 24)
-        qconnect(self.button.clicked, lambda: self.on_edit(self))
-
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(self.label, stretch=1)
-        row.addWidget(self.button, alignment=Qt.AlignmentFlag.AlignTop)
-
-    def set_html(self, html: str) -> None:
-        self.html = html
-        self.label.setText(html)
-
-    def set_editing(self, editing: bool) -> None:
-        self.button.setChecked(editing)
-        self.button.setText("Done" if editing else "Edit")
-
-
 class ReviewDialog(QDialog):
-    """Shows a proposal: its shared text, and a tick box per candidate card."""
+    """Shows one unsaved note per result, with arrows to move between them."""
 
     def __init__(
         self,
         mw: Any,
         parent: QWidget,
         transition: Any,
-        proposal: Proposal,
-        notetype: dict[str, Any],
+        outputs: list[Output],
+        notetypes: list[dict[str, Any]],
         on_accept: Callable[[list[Output]], None],
     ) -> None:
         super().__init__(parent)
-        # Marks editors this dialog owns; see is_our_own_editor in __init__.py.
+        # Marks every editor this dialog owns, so the add-on does not offer
+        # itself inside its own review dialog. Read via getattr in __init__.py,
+        # which keeps that check from importing this module.
         self.smart_edit_owned = True
         self.mw = mw
         self.transition = transition
-        self.proposal = proposal
-        self.notetype = notetype
+        self.outputs = outputs
         self.on_accept = on_accept
+        self.index = 0
+        self.included = [True] * len(outputs)
 
-        # The box currently open in the editor pane, and where its text goes.
-        self.editing: BlockView | None = None
-        self.write_back: Callable[[str], None] | None = None
+        # One unsaved note per result, each of the notetype that result will end
+        # up as — which is not the source notetype when the transition converts
+        # it. These are never added to the collection; they exist so the editor
+        # has something real to edit.
+        self.notes: list[Note] = []
+        for output, notetype in zip(outputs, notetypes):
+            note = mw.col.new_note(notetype)
+            for name, value in output.note.fields.items():
+                if name in note:
+                    note[name] = value
+            note.tags = list(output.note.tags)
+            self.notes.append(note)
 
         self.setWindowTitle(f"Smart Edit — {transition.label}")
         self._build()
         restoreGeom(self, GEOM_KEY)
-        self._update_apply()
+        self._show_current()
 
     # --- construction ------------------------------------------------------
 
@@ -120,16 +93,32 @@ class ReviewDialog(QDialog):
         rule.setWordWrap(True)
         layout.addWidget(rule)
 
-        if self.proposal.shared:
-            group = QGroupBox(self.proposal.shared_label)
-            box = QVBoxLayout(group)
-            view = BlockView(self.proposal.shared, self._toggle_editing)
-            self.shared_view = view
-            box.addWidget(view)
-            layout.addWidget(group)
+        nav = QHBoxLayout()
+        self.previous_button = QPushButton("◀")
+        self.next_button = QPushButton("▶")
+        self.position_label = QLabel()
+        self.include_box = QCheckBox("Create this card")
+        self.action_label = QLabel()
+        qconnect(self.previous_button.clicked, lambda: self._step(-1))
+        qconnect(self.next_button.clicked, lambda: self._step(1))
+        qconnect(self.include_box.toggled, self._include_toggled)
+        nav.addWidget(self.previous_button)
+        nav.addWidget(self.position_label)
+        nav.addWidget(self.next_button)
+        nav.addSpacing(16)
+        nav.addWidget(self.include_box)
+        nav.addStretch()
+        nav.addWidget(self.action_label)
+        layout.addLayout(nav)
 
-        layout.addWidget(self._parts_area(), stretch=1)
-        layout.addWidget(self._editor_pane())
+        editor_widget = QWidget(self)
+        layout.addWidget(editor_widget, stretch=1)
+        self.editor = _editor_class()(
+            self.mw,
+            editor_widget,
+            self,
+            editor_mode=aqt.editor.EditorMode.ADD_CARDS,
+        )
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok
@@ -139,155 +128,72 @@ class ReviewDialog(QDialog):
         qconnect(buttons.rejected, self.reject)
         layout.addWidget(buttons)
 
-        self.resize(720, 620)
+        self._update_apply()
+        self.resize(700, 620)
 
-    def _parts_area(self) -> QWidget:
-        inner = QWidget()
-        column = QVBoxLayout(inner)
-        column.setContentsMargins(0, 0, 0, 0)
-        self.part_views: dict[BlockView, Any] = {}
+    # --- navigation --------------------------------------------------------
 
-        for index, part in enumerate(self.proposal.parts, start=1):
-            group = QGroupBox(f"{self.proposal.part_label} {index}")
-            group.setCheckable(True)
-            group.setChecked(part.selected)
-            qconnect(group.toggled, self._make_toggle(part))
-
-            view = BlockView(part.html, self._toggle_editing)
-            self.part_views[view] = part
-            QVBoxLayout(group).addWidget(view)
-            column.addWidget(group)
-
-        column.addStretch()
-
-        area = QScrollArea()
-        area.setWidget(inner)
-        area.setWidgetResizable(True)
-        area.setFrameShape(QFrame.Shape.NoFrame)
-        return area
-
-    def _editor_pane(self) -> QWidget:
-        self.pane = QWidget()
-        self.pane.setVisible(False)
-        column = QVBoxLayout(self.pane)
-        column.setContentsMargins(0, 0, 0, 0)
-
-        self.editing_label = QLabel()
-        column.addWidget(self.editing_label)
-
-        host = QWidget()
-        column.addWidget(host)
-        self.editor = _editor_class()(
-            self.mw, host, self, editor_mode=aqt.editor.EditorMode.ADD_CARDS
-        )
-        self.pane.setMinimumHeight(260)
-        return self.pane
-
-    # --- editing -----------------------------------------------------------
-
-    def _field_name(self) -> str:
-        return self.notetype["flds"][0]["name"]
-
-    def _toggle_editing(self, view: BlockView) -> None:
-        """Open `view` in the editor pane, or close it if it is already open."""
-        if self.editing is view:
-            self._flush(self._close_editor)
+    def _step(self, delta: int) -> None:
+        target = self.index + delta
+        if not 0 <= target < len(self.notes):
             return
-        self._flush(lambda: self._open_editor(view))
+        # Flush this note's edits before moving, or they are lost.
+        self._flush(lambda: self._go_to(target))
 
-    def _open_editor(self, view: BlockView) -> None:
-        if self.editing is not None:
-            self.editing.set_editing(False)
+    def _go_to(self, index: int) -> None:
+        self.index = index
+        self._show_current()
 
-        self.editing = view
-        part = self.part_views.get(view)
-        if part is None:
-            self.write_back = self._set_shared
-            title = self.proposal.shared_label
-        else:
-            self.write_back = lambda html, part=part: self._set_part(part, html)
-            title = self._title_of(view)
-
-        view.set_editing(True)
-        self.editing_label.setText(
-            f"Editing: {title} — the “{self._field_name()}” field holds its text."
+    def _show_current(self) -> None:
+        note = self.notes[self.index]
+        self.position_label.setText(f"Result {self.index + 1} of {len(self.notes)}")
+        self.action_label.setText(
+            "replaces the original"
+            if self.outputs[self.index].action == "replace"
+            else "new note"
         )
+        # Set without firing the toggled handler, which would rewrite the state
+        # we are only displaying.
+        self.include_box.blockSignals(True)
+        self.include_box.setChecked(self.included[self.index])
+        self.include_box.blockSignals(False)
 
-        note = self.mw.col.new_note(self.notetype)
-        note[self._field_name()] = view.html
+        self.previous_button.setEnabled(self.index > 0)
+        self.next_button.setEnabled(self.index < len(self.notes) - 1)
         self.editor.set_note(note)
-        self.pane.setVisible(True)
-
-    def _close_editor(self) -> None:
-        if self.editing is not None:
-            self.editing.set_editing(False)
-        self.editing = None
-        self.write_back = None
-        self.pane.setVisible(False)
 
     def _flush(self, then: Callable[[], None]) -> None:
-        """Push the webview's text into our model, then continue.
+        """Push the webview's contents into the in-memory note, then continue.
 
-        In ADD_CARDS mode this does not touch the collection: it only fills in
-        the scratch note the editor is holding, which we then read.
+        In ADD_CARDS mode this does not touch the collection.
         """
-        if self.editing is None:
-            then()
-            return
-
-        view, write_back = self.editing, self.write_back
-
-        def collect() -> None:
-            note = getattr(self.editor, "note", None)
-            if note is not None and write_back is not None:
-                html = note[self._field_name()]
-                view.set_html(html)
-                write_back(html)
-            self._update_apply()
-            then()
-
-        self.editor.call_after_note_saved(collect)
-
-    def _title_of(self, view: BlockView) -> str:
-        part = self.part_views.get(view)
-        if part is None:
-            return self.proposal.shared_label
-        index = self.proposal.parts.index(part) + 1
-        return f"{self.proposal.part_label} {index}"
-
-    def _set_shared(self, html: str) -> None:
-        self.proposal.shared = html
-
-    def _set_part(self, part: Any, html: str) -> None:
-        part.html = html
+        self.editor.call_after_note_saved(then)
 
     # --- selection ---------------------------------------------------------
 
-    def _make_toggle(self, part: Any) -> Callable[[bool], None]:
-        def toggled(checked: bool) -> None:
-            part.selected = checked
-            self._update_apply()
-
-        return toggled
-
-    # --- finishing ---------------------------------------------------------
+    def _include_toggled(self, checked: bool) -> None:
+        self.included[self.index] = checked
+        self._update_apply()
 
     def _update_apply(self) -> None:
-        """Apply says how many notes will be written, and refuses to write none.
-
-        The count is not the tick count: T2 rewrites the original whether or not
-        any new cards are wanted, and a cloze pairing with no markers in it is
-        dropped, so the honest number is however many notes would be produced.
-        """
-        count = len(self.proposal.outputs())
+        count = sum(self.included)
         self.apply_button.setText(f"Apply ({count} note{'' if count == 1 else 's'})")
         self.apply_button.setEnabled(count > 0)
 
-    def _accept(self) -> None:
-        self._flush(self._finish)
+    # --- finishing ---------------------------------------------------------
 
-    def _finish(self) -> None:
-        outputs = self.proposal.outputs()
+    def _accept(self) -> None:
+        self._flush(self._collect_and_close)
+
+    def _collect_and_close(self) -> None:
+        for output, note in zip(self.outputs, self.notes):
+            output.note.fields = dict(note.items())
+            output.note.tags = list(note.tags)
+        outputs = [
+            output
+            for output, included in zip(self.outputs, self.included)
+            if included
+        ]
         self.accept()
         if outputs:
             self.on_accept(outputs)

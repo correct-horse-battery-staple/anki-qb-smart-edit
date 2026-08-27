@@ -52,30 +52,28 @@ def run_on_note(
         )
         chosen = applicable[index]
 
-    proposal = chosen.propose(view)
-    if not proposal.outputs():
+    outputs = chosen.run(view)
+    if not outputs:
         tooltip(f"{chosen.label}: nothing to produce.", parent=parent)
         return
 
-    # A transition can convert the note (T1 turns front/back into cloze), and a
-    # misconfigured cloze_notetype should be a tooltip now rather than an error
-    # part-way through writing.
-    missing = _missing_notetype(mw, proposal.outputs())
-    if missing:
-        tooltip(
-            f"Smart Edit: no notetype called “{missing}”. "
-            "Set cloze_notetype in the add-on config.",
-            parent=parent,
-        )
-        return
-
-    # The dialog edits fragments through a scratch note, so it needs a notetype
-    # to hold them: the one the results end up as, which is not the source
-    # notetype when the transition converts.
-    edit_notetype = note.note_type()
-    first = proposal.outputs()[0]
-    if first.convert_to:
-        edit_notetype = anki_io.notetype_by_name(mw.col, first.convert_to) or edit_notetype
+    # Resolve each result's notetype before anything is shown: a transition can
+    # convert the note (T1 turns front/back into cloze), and a misconfigured
+    # cloze_notetype should be a tooltip now rather than an error mid-write.
+    notetypes = []
+    for output in outputs:
+        if output.convert_to:
+            notetype = anki_io.notetype_by_name(mw.col, output.convert_to)
+            if notetype is None:
+                tooltip(
+                    f"Smart Edit: no notetype called “{output.convert_to}”. "
+                    "Set cloze_notetype in the add-on config.",
+                    parent=parent,
+                )
+                return
+        else:
+            notetype = note.note_type()
+        notetypes.append(notetype)
 
     def on_accept(outputs: list[Any]) -> None:
         anki_io.apply_outputs(
@@ -89,15 +87,8 @@ def run_on_note(
             on_success=lambda _changes: _applied(len(outputs), on_applied),
         )
 
-    dialog = ReviewDialog(mw, parent, chosen, proposal, edit_notetype, on_accept)
+    dialog = ReviewDialog(mw, parent, chosen, outputs, notetypes, on_accept)
     dialog.show()
-
-
-def _missing_notetype(mw: Any, outputs: list[Any]) -> str | None:
-    for output in outputs:
-        if output.convert_to and anki_io.notetype_by_name(mw.col, output.convert_to) is None:
-            return output.convert_to
-    return None
 
 
 def _applied(count: int, on_applied: Callable[[], None] | None) -> None:
