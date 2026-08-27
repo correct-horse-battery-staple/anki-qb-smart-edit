@@ -64,6 +64,25 @@ def test_configured_roles_win_over_the_cloze_fallback():
     assert roles.extra == "Prompt"
 
 
+def test_the_cloze_roles_come_from_the_entry_for_the_cloze_notetype():
+    # Used by T1, which has to name the fields of a notetype the note does not
+    # have yet, so there are no field names to validate against.
+    roles = Config({}).cloze_roles
+
+    assert (roles.text, roles.extra) == ("Text", "Back Extra")
+
+
+def test_the_cloze_roles_follow_a_renamed_cloze_notetype():
+    config = Config(
+        {
+            "cloze_notetype": "Cloze (mine)",
+            "field_roles": {"Cloze (mine)": {"text": "Prompt", "extra": "Source"}},
+        }
+    )
+
+    assert (config.cloze_roles.text, config.cloze_roles.extra) == ("Prompt", "Source")
+
+
 def test_marker_tag_names_the_transition():
     assert Config({}).marker_tag("t3") == "smart-edit::t3"
 

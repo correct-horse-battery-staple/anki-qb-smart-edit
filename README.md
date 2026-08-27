@@ -1,7 +1,7 @@
 # anki-addon
 
-A custom [Anki](https://apps.ankiweb.net/) add-on. Targets Anki 23.10+ (Qt6);
-developed against 26.08.1.
+A custom [Anki](https://apps.ankiweb.net/) add-on. Requires Anki 26 or later
+(Qt6); developed against 26.08.1.
 
 **Smart Edit** — one keystroke in the editor that rewrites the current note into
 its next form (front/back → cloze, splitting extra info onto its own cards,

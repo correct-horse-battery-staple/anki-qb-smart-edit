@@ -45,7 +45,7 @@ class ReviewDialog(QDialog):
         parent: QWidget,
         transition: Any,
         outputs: list[Output],
-        notetype: dict[str, Any],
+        notetypes: list[dict[str, Any]],
         on_accept: Callable[[list[Output]], None],
     ) -> None:
         super().__init__(parent)
@@ -59,10 +59,12 @@ class ReviewDialog(QDialog):
         self.on_accept = on_accept
         self.index = 0
 
-        # One unsaved note per result. These are never added to the collection;
-        # they exist so the editor has something real to edit.
+        # One unsaved note per result, each of the notetype that result will end
+        # up as — which is not the source notetype when the transition converts
+        # it. These are never added to the collection; they exist so the editor
+        # has something real to edit.
         self.notes: list[Note] = []
-        for output in outputs:
+        for output, notetype in zip(outputs, notetypes):
             note = mw.col.new_note(notetype)
             for name, value in output.note.fields.items():
                 if name in note:

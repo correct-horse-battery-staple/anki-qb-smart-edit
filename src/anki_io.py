@@ -67,6 +67,28 @@ def deck_id_for(note: Note, card: Any = None) -> DeckId:
     return note.col.decks.get_current_id()
 
 
+def notetype_by_name(col: Any, name: str) -> dict[str, Any] | None:
+    return col.models.by_name(name)
+
+
+def convert_notetype(col: Any, note_id: NoteId, target: dict[str, Any]) -> None:
+    """Change one note's notetype, keeping its id, tags and scheduling.
+
+    This is the modern operation, which is undoable and does not force a
+    full sync — unlike the legacy `models.change()`, which calls `mod_schema`
+    and makes Anki warn about uploading the whole collection.
+    """
+    current = col.get_note(note_id).note_type()
+    if current["id"] == target["id"]:
+        return
+    info = col.models.change_notetype_info(
+        old_notetype_id=current["id"], new_notetype_id=target["id"]
+    )
+    request = info.input
+    request.note_ids.extend([note_id])
+    col.models.change_notetype_of_notes(request)
+
+
 def _write_view_into(note: Note, view: NoteView) -> None:
     for name, value in view.fields.items():
         if name in note:
@@ -98,7 +120,16 @@ def apply_outputs(
         position = col.add_custom_undo_entry(f"Smart Edit: {transition_label}")
         for output in outputs:
             if output.action == "replace":
-                note = col.get_note(NoteId(output.note.note_id))
+                note_id = NoteId(output.note.note_id)
+                if output.convert_to:
+                    # Convert first, then re-read: after a notetype change the
+                    # note has different fields, and a Note object fetched
+                    # before the change would write the old ones back.
+                    target = notetype_by_name(col, output.convert_to)
+                    if target is None:
+                        raise ValueError(f"no notetype called {output.convert_to!r}")
+                    convert_notetype(col, note_id, target)
+                note = col.get_note(note_id)
                 _write_view_into(note, output.note)
                 note.tags = list(output.note.tags)
                 if tag and tag_replaced and not note.has_tag(tag):

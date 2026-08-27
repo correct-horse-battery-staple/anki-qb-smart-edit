@@ -2,6 +2,6 @@
   "package": "smart_edit",
   "name": "Smart Edit",
   "human_version": "0.1.0",
-  "min_point_version": 231000,
+  "min_point_version": 260100,
   "conflicts": []
 }

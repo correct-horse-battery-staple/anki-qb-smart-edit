@@ -82,6 +82,21 @@ class Config:
 
     # --- field roles -------------------------------------------------------
 
+    @property
+    def cloze_roles(self) -> FieldRoles:
+        """Roles for `cloze_notetype`, unvalidated.
+
+        T1 has to name the fields of a notetype the note has not been converted
+        to yet, so unlike `roles_for` there are no field names to check against.
+        A role naming a field that turns out not to exist is dropped when the
+        note is written.
+        """
+        mapping = self._section("field_roles").get(self.cloze_notetype, {})
+        return FieldRoles(
+            text=mapping.get("text", DEFAULTS["field_roles"]["Cloze"]["text"]),
+            extra=mapping.get("extra", DEFAULTS["field_roles"]["Cloze"]["extra"]),
+        )
+
     def roles_for(self, notetype: str, field_names: list[str], is_cloze: bool) -> FieldRoles:
         """Which field plays which role for this notetype.
 

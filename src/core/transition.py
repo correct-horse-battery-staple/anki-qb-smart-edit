@@ -45,6 +45,10 @@ class Output:
     note: NoteView
     action: str  # "replace" — rewrite the original, keeping id, tags, history
     #              "new"     — add a note
+    # Notetype this note should be converted to first, when the transition
+    # changes what kind of note it is (T1 turns front/back into cloze). None
+    # means leave the notetype alone.
+    convert_to: str | None = None
 
 
 class Transition(Protocol):

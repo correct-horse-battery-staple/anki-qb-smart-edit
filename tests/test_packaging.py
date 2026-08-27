@@ -33,7 +33,9 @@ def test_the_manifest_is_valid():
 
     assert manifest["package"].isidentifier()
     assert manifest["name"]
-    assert isinstance(manifest["min_point_version"], int)
+    # YYMMPP. The add-on uses APIs that only exist in Anki 26, so the floor must
+    # not drift back below it.
+    assert manifest["min_point_version"] >= 260100
 
 
 def test_every_module_compiles():
