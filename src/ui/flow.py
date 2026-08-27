@@ -69,6 +69,14 @@ def run_on_note(
         )
         return
 
+    # The dialog edits fragments through a scratch note, so it needs a notetype
+    # to hold them: the one the results end up as, which is not the source
+    # notetype when the transition converts.
+    edit_notetype = note.note_type()
+    first = proposal.outputs()[0]
+    if first.convert_to:
+        edit_notetype = anki_io.notetype_by_name(mw.col, first.convert_to) or edit_notetype
+
     def on_accept(outputs: list[Any]) -> None:
         anki_io.apply_outputs(
             parent=parent,
@@ -81,7 +89,7 @@ def run_on_note(
             on_success=lambda _changes: _applied(len(outputs), on_applied),
         )
 
-    dialog = ReviewDialog(parent, chosen, proposal, on_accept)
+    dialog = ReviewDialog(mw, parent, chosen, proposal, edit_notetype, on_accept)
     dialog.show()
 
 
