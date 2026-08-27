@@ -18,6 +18,7 @@ from aqt.operations import CollectionOp
 from .core.config import Config
 from .core.note_view import NoteView
 from .core.transition import Output
+from .core.write_plan import Convert, Step, Update, build_plan
 
 # anki.consts.MODEL_CLOZE — imported by value so a rename upstream cannot make
 # the add-on fail at import time.
@@ -89,10 +90,35 @@ def convert_notetype(col: Any, note_id: NoteId, target: dict[str, Any]) -> None:
     col.models.change_notetype_of_notes(request)
 
 
-def _write_view_into(note: Note, view: NoteView) -> None:
-    for name, value in view.fields.items():
+def _write_fields_into(note: Note, fields: dict[str, str]) -> None:
+    """Fields the note actually has. A stale config cannot invent one."""
+    for name, value in fields.items():
         if name in note:
             note[name] = value
+
+
+def run_step(col: Any, step: Step, deck_id: DeckId, source_notetype: dict[str, Any]) -> None:
+    """Carry out one planned step. See core/write_plan.py for the decisions."""
+    if isinstance(step, Convert):
+        target = notetype_by_name(col, step.notetype)
+        if target is None:
+            raise ValueError(f"no notetype called {step.notetype!r}")
+        convert_notetype(col, NoteId(step.note_id), target)
+    elif isinstance(step, Update):
+        note = col.get_note(NoteId(step.note_id))
+        _write_fields_into(note, step.fields)
+        note.tags = list(step.tags)
+        col.update_note(note)
+    else:
+        notetype = source_notetype
+        if step.notetype:
+            notetype = notetype_by_name(col, step.notetype)
+            if notetype is None:
+                raise ValueError(f"no notetype called {step.notetype!r}")
+        note = col.new_note(notetype)
+        _write_fields_into(note, step.fields)
+        note.tags = list(step.tags)
+        col.add_note(note, deck_id)
 
 
 def apply_outputs(
@@ -113,35 +139,16 @@ def apply_outputs(
     entry, do all the work, and merge everything into it, so one Smart Edit is
     one step in the undo history.
     """
-    tag = config.marker_tag(transition_id)
-    tag_replaced = config.tag_replaced
+    plan = build_plan(
+        outputs,
+        marker_tag=config.marker_tag(transition_id),
+        tag_replaced=config.tag_replaced,
+    )
 
     def op(col: Any) -> Any:
         position = col.add_custom_undo_entry(f"Smart Edit: {transition_label}")
-        for output in outputs:
-            if output.action == "replace":
-                note_id = NoteId(output.note.note_id)
-                if output.convert_to:
-                    # Convert first, then re-read: after a notetype change the
-                    # note has different fields, and a Note object fetched
-                    # before the change would write the old ones back.
-                    target = notetype_by_name(col, output.convert_to)
-                    if target is None:
-                        raise ValueError(f"no notetype called {output.convert_to!r}")
-                    convert_notetype(col, note_id, target)
-                note = col.get_note(note_id)
-                _write_view_into(note, output.note)
-                note.tags = list(output.note.tags)
-                if tag and tag_replaced and not note.has_tag(tag):
-                    note.add_tag(tag)
-                col.update_note(note)
-            else:
-                note = col.new_note(notetype)
-                _write_view_into(note, output.note)
-                note.tags = list(output.note.tags)
-                if tag and not note.has_tag(tag):
-                    note.add_tag(tag)
-                col.add_note(note, deck_id)
+        for step in plan:
+            run_step(col, step, deck_id, notetype)
         return col.merge_undo_entries(position)
 
     CollectionOp(parent=parent, op=op).success(on_success).run_in_background()
