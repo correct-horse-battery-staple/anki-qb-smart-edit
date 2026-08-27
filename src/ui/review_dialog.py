@@ -49,6 +49,10 @@ class ReviewDialog(QDialog):
         on_accept: Callable[[list[Output]], None],
     ) -> None:
         super().__init__(parent)
+        # Marks every editor this dialog owns, so the add-on does not offer
+        # itself inside its own review dialog. Read via getattr in __init__.py,
+        # which keeps that check from importing this module.
+        self.smart_edit_owned = True
         self.mw = mw
         self.transition = transition
         self.outputs = outputs

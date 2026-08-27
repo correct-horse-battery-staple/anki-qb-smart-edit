@@ -52,14 +52,26 @@ def run_from_editor(editor: Any) -> None:
     editor.call_after_note_saved(then)
 
 
+def is_our_own_editor(editor: Any) -> bool:
+    """True for the editor inside our own review dialog.
+
+    Smart Edit has nothing to offer there: those notes are unsaved proposals,
+    not notes in the collection, so neither the button nor the shortcut should
+    appear.
+    """
+    return getattr(editor.parentWindow, "smart_edit_owned", False)
+
+
 def on_editor_shortcuts(shortcuts: list[tuple], editor: Any) -> None:
+    if is_our_own_editor(editor):
+        return
     shortcuts.append((load_config().shortcut, lambda: run_from_editor(editor)))
 
 
 def on_editor_buttons(buttons: list[str], editor: Any) -> None:
     # Discoverability: the shortcut is the fast path, the button is how you
     # remember the feature exists. addButton flushes the note for us.
-    if not hasattr(editor, "addButton"):
+    if is_our_own_editor(editor) or not hasattr(editor, "addButton"):
         return
     buttons.append(
         editor.addButton(

@@ -34,10 +34,13 @@ def test_paragraphs_separate_blocks():
     assert [b.text for b in doc.blocks] == ["one", "two"]
 
 
-def test_list_items_separate_blocks():
+def test_list_items_are_lines_of_one_block():
+    # A list renders as consecutive lines, not as paragraphs, so it parses the
+    # same way `<div>`-per-line text does.
     doc = parse("<ul><li>one</li><li>two</li></ul>")
 
-    assert [b.text for b in doc.blocks] == ["one", "two"]
+    assert len(doc.blocks) == 1
+    assert doc.blocks[0].lines == ["one", "two"]
 
 
 def test_an_unknown_tag_keeps_its_text():

@@ -82,10 +82,13 @@ def test_leading_and_trailing_breaks_are_trimmed_and_empty_blocks_dropped():
     assert [b.text for b in doc.blocks] == ["only"]
 
 
-def test_div_structure_produces_blocks():
+def test_consecutive_divs_are_lines_not_blocks():
+    # One line per div is how Anki spells a plain newline; see
+    # test_html_newlines.py for the whole rule.
     doc = html_model.parse("<div>one</div><div>two</div>")
 
-    assert [b.text for b in doc.blocks] == ["one", "two"]
+    assert len(doc.blocks) == 1
+    assert doc.blocks[0].lines == ["one", "two"]
 
 
 def test_nested_divs_split_like_consecutive_breaks():
@@ -132,6 +135,3 @@ def test_block_knows_its_container_style():
     assert doc.blocks[1].style == "div"
 
 
-def test_document_style_is_the_style_of_most_of_its_blocks():
-    assert html_model.parse(samples.GAMETOPHYTIC_TEXT).style == "div"
-    assert html_model.parse(samples.FISHER_TEXT).style == "br"

@@ -24,8 +24,21 @@ INLINE_TAGS = {
     "u": "underline",
 }
 
-# Entering or leaving one of these is a break.
-BLOCK_TAGS = {"div", "p", "li", "ul", "ol", "blockquote", "table", "tr"}
+# Block-level elements, mapped to how many newlines they are worth. Entering or
+# leaving one guarantees a new line but does not stack on top of the breaks
+# already there: Anki writes one line per <div>, so `</div><div>` is a single
+# newline and a blank line is spelled `<div><br></div>`. A <p> carries vertical
+# margin, so it reads as a blank line either side.
+BLOCK_TAGS = {
+    "div": 1,
+    "li": 1,
+    "ul": 1,
+    "ol": 1,
+    "table": 1,
+    "tr": 1,
+    "p": 2,
+    "blockquote": 2,
+}
 
 # Captured whole and never looked inside.
 OPAQUE_TAGS = {"anki-mathjax"}
@@ -74,10 +87,12 @@ class SoftBreak:
 
 @dataclass(frozen=True)
 class _Token:
-    kind: str  # "text" | "opaque" | "break" | "rule"
+    kind: str  # "text" | "opaque" | "break" | "boundary" | "rule"
     start: int
     end: int
     text: str = ""
+    # For "boundary": the number of newlines this element edge guarantees.
+    min_lines: int = 0
     bold: bool = False
     italic: bool = False
     underline: bool = False
@@ -179,8 +194,15 @@ def tokenize(html: str) -> list[_Token]:
                 close(name)
             else:
                 open_stack.append((name, match.group(0)))
-            # Entering or leaving a block-level element is a break either way.
-            tokens.append(_Token("break", pos, tag_end, open_tags=tuple(open_stack)))
+            tokens.append(
+                _Token(
+                    "boundary",
+                    pos,
+                    tag_end,
+                    open_tags=tuple(open_stack),
+                    min_lines=BLOCK_TAGS[name],
+                )
+            )
             pos = tag_end
         else:
             pos = tag_end  # unknown tag: contributes nothing to the stream
@@ -283,16 +305,39 @@ class Doc:
 
     blocks: list[Block] = field(default_factory=list)
 
-    @property
-    def style(self) -> str:
-        """The container style most of the blocks were written in."""
-        divs = sum(1 for b in self.blocks if b.style == "div")
-        return "div" if divs * 2 > len(self.blocks) else "br"
-
     def html(self) -> str:
-        """The whole field, blocks joined in the document's dominant style."""
-        separator = "<div><br></div>" if self.style == "div" else "<br><br>"
-        return separator.join(block.html() for block in self.blocks)
+        """The whole field: one blank line between each pair of blocks.
+
+        What spells a blank line depends on both neighbours, because a block
+        element already carries a newline of its own — see `_separator`.
+        """
+        if not self.blocks:
+            return ""
+        out = [self.blocks[0].html()]
+        for previous, block in zip(self.blocks, self.blocks[1:]):
+            out.append(_separator(previous, block))
+            out.append(block.html())
+        return "".join(out)
+
+
+def _separator(previous: Block, block: Block) -> str:
+    """Markup worth exactly two newlines between these two blocks.
+
+    Each side that is wrapped in a `<div>` already contributes one newline, so
+    the separator only has to make up the difference:
+
+        plain  -> plain   `<br><br>`
+        plain  -> div     `<br><br>`          (the div opening adds nothing)
+        div    -> plain   `<br>`              (the div closing is the 1st)
+        div    -> div     `<div><br></div>`
+
+    The plain -> div case could equally be written `<div><br></div>`; `<br><br>`
+    is chosen because that is how Anki spells it, so a note that arrived that
+    way goes back out unchanged.
+    """
+    if previous.style == "div":
+        return "<div><br></div>" if block.style == "div" else "<br>"
+    return "<br><br>"
 
 
 def _item_for(token: _Token) -> Run | Opaque:
@@ -319,28 +364,33 @@ def parse(html: str) -> Doc:
     doc = Doc()
     current: Block | None = None
     spans: list[list[_Token]] = []
-    pending_breaks = 0
+    pending_newlines = 0
 
     for token in tokenize(html):
         if token.kind == "rule":
-            current, pending_breaks = None, 0
+            current, pending_newlines = None, 0
             continue
         if token.kind == "break":
-            pending_breaks += 1
+            pending_newlines += 1
             continue
-        if token.is_blank and (pending_breaks or current is None):
+        if token.kind == "boundary":
+            # Guarantees a new line; does not add one if we are already on a
+            # fresh line. `</div><div>` is one newline, `<div><br></div>` two.
+            pending_newlines = max(pending_newlines, token.min_lines)
+            continue
+        if token.is_blank and (pending_newlines or current is None):
             # Whitespace between breaks does not interrupt the run of breaks,
             # and whitespace before a block's first content is dropped.
             continue
 
-        if current is None or pending_breaks >= 2:
+        if current is None or pending_newlines >= 2:
             style = "div" if token.containers else "br"
             current = Block(style=style)
             doc.blocks.append(current)
             spans.append([])
-        elif pending_breaks == 1:
+        elif pending_newlines == 1:
             current.items.append(SoftBreak())
-        pending_breaks = 0
+        pending_newlines = 0
         current.items.append(_item_for(token))
         spans[-1].append(token)
 

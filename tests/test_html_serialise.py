@@ -94,7 +94,7 @@ def test_adjacent_runs_with_the_same_formatting_share_one_tag():
     assert block.html() == "<b>ab</b>"
 
 
-def test_blocks_are_joined_in_the_documents_dominant_style():
+def test_blocks_are_joined_by_exactly_one_blank_line():
     br_doc = Doc(blocks=[Block(items=[Run("a")]), Block(items=[Run("b")])])
     div_doc = Doc(
         blocks=[Block(items=[Run("a")], style="div"), Block(items=[Run("b")], style="div")]
