@@ -10,7 +10,7 @@
   },
   "block_separators": { "hr": true, "double_break": true },
   "marker_tags": { "enabled": true, "prefix": "smart-edit", "tag_replaced": true },
-  "t1": { "extra_bold": "cloze", "back_tail": "back_extra", "on_history_loss": "warn" },
+  "t1": { "extra_bold": "cloze", "back_tail": "back_extra" },
   "t2": { "split_long_blocks": false, "long_block_chars": 200 },
   "t3": { "min_blocks": 3 }
 }

@@ -23,7 +23,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "block_separators": {"hr": True, "double_break": True},
     "marker_tags": {"enabled": True, "prefix": "smart-edit", "tag_replaced": True},
-    "t1": {"extra_bold": "cloze", "back_tail": "back_extra", "on_history_loss": "warn"},
+    "t1": {"extra_bold": "cloze", "back_tail": "back_extra"},
     "t2": {"split_long_blocks": False, "long_block_chars": 200},
     "t3": {"min_blocks": 3},
 }
