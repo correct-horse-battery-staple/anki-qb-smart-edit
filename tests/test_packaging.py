@@ -38,6 +38,23 @@ def test_the_manifest_is_valid():
     assert manifest["min_point_version"] >= 260100
 
 
+def test_every_web_asset_referenced_by_the_code_exists():
+    """Guards the `/_addons/<package>/web/...` paths, which nothing else checks.
+
+    A typo there fails silently in Anki: the media server returns 404 and the
+    badge just never appears.
+    """
+    referenced = set()
+    for path in sorted(SRC.rglob("*.py")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "/web/" in line and "_addons" in line:
+                referenced.add(line.split("/web/")[1].split('"')[0])
+
+    assert referenced, "expected at least one web asset reference"
+    for asset in referenced:
+        assert (SRC / "web" / asset).exists(), asset
+
+
 def test_every_module_compiles():
     for path in sorted(SRC.rglob("*.py")):
         py_compile.compile(str(path), doraise=True)

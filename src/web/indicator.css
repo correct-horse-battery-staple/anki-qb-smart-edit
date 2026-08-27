@@ -1,0 +1,47 @@
+/* The Smart Edit badge, bottom-right of the editor webview. */
+
+#smart-edit-indicator {
+    position: fixed;
+    right: 8px;
+    bottom: 6px;
+    z-index: 100;
+
+    display: none; /* until a state is set */
+    align-items: center;
+    gap: 5px;
+
+    padding: 2px 7px;
+    border: 1px solid var(--border, #0002);
+    border-radius: 10px;
+
+    font-size: 11px;
+    line-height: 1.6;
+    font-family: sans-serif;
+    user-select: none;
+    cursor: default;
+    opacity: 0.75;
+}
+
+#smart-edit-indicator[data-state] {
+    display: flex;
+}
+
+#smart-edit-indicator::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+#smart-edit-indicator[data-state="ready"] {
+    color: #2e7d32;
+}
+
+#smart-edit-indicator[data-state="idle"] {
+    color: var(--fg-subtle, #888);
+}
+
+#smart-edit-indicator:hover {
+    opacity: 1;
+}

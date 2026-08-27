@@ -15,6 +15,7 @@ from aqt.utils import showText, tooltip
 from . import anki_io
 from .consts import ADDON_NAME
 from .core.config import Config
+from .ui import indicator
 from .ui.flow import run_on_note
 from .ui.reviewer import run_from_reviewer
 
@@ -117,6 +118,7 @@ def setup() -> None:
     gui_hooks.editor_did_init_shortcuts.append(on_editor_shortcuts)
     gui_hooks.editor_did_init_buttons.append(on_editor_buttons)
     gui_hooks.state_shortcuts_will_change.append(on_state_shortcuts)
+    indicator.setup(load_config)
     setup_menu()
 
 

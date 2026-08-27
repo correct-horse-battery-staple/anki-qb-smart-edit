@@ -16,18 +16,39 @@ if (Test-Path $output) {
     Remove-Item $output -Force
 }
 
-# Stage a clean copy so caches and Anki runtime files stay out of the release.
-$staging = Join-Path $env:TEMP "ankiaddon-build-$([guid]::NewGuid())"
-New-Item -ItemType Directory -Path $staging | Out-Null
-try {
-    Copy-Item -Path (Join-Path $source '*') -Destination $staging -Recurse -Force
-    Get-ChildItem $staging -Recurse -Force -Include '__pycache__', 'meta.json', 'user_files' |
-        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+# Excluded from the release: byte caches, and the two things Anki writes into an
+# installed add-on's folder (the user's config and their data).
+$excluded = '__pycache__', 'meta.json', 'user_files'
 
-    Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $output
+$files = Get-ChildItem $source -Recurse -File | Where-Object {
+    $relative = $_.FullName.Substring($source.Length + 1)
+    $parts = $relative -split '\\'
+    -not ($parts | Where-Object { $excluded -contains $_ })
+}
+
+# Written entry by entry rather than with Compress-Archive, which names entries
+# with the OS separator: a backslash in a zip entry is a literal character on
+# macOS and Linux, so `core\cloze.py` would extract as one long filename there.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$stream = [System.IO.File]::Open($output, [System.IO.FileMode]::CreateNew)
+try {
+    $archive = New-Object System.IO.Compression.ZipArchive(
+        $stream, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in $files) {
+            $name = $file.FullName.Substring($source.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive, $file.FullName, $name) | Out-Null
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
 }
 finally {
-    Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
+    $stream.Dispose()
 }
 
-Write-Output "Built $output"
+Write-Output "Built $output ($($files.Count) files)"
