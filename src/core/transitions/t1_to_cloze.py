@@ -90,6 +90,13 @@ class ToCloze:
 
     cloze_notetype: str
     cloze_roles: FieldRoles
+    # "cloze": bold runs after the pronoun become clozes of their own.
+    # "ignore": they keep their bold and are left alone. Underlines are clozed
+    # either way — that is what an underline means here.
+    extra_bold: str = "cloze"
+    # "back_extra": a multi-line back puts its first line in the cloze and the
+    # rest in Back Extra. "cloze": the whole back goes into the cloze.
+    back_tail: str = "back_extra"
 
     id = "t1"
     label = "Turn the answer into a cloze"
@@ -133,6 +140,16 @@ class ToCloze:
             )
         ]
 
+    def _skip(self, items: list[Item]) -> bool:
+        """Whether a marked run other than the pronoun should be left alone.
+
+        Only bold-only runs are ever skipped: an underline means "cloze this"
+        whatever `extra_bold` says.
+        """
+        if self.extra_bold != "ignore":
+            return False
+        return not any(isinstance(item, Run) and item.underline for item in items)
+
     def _fields(self, text: str, extra: str) -> dict[str, str]:
         fields = {}
         if self.cloze_roles.text:
@@ -141,12 +158,16 @@ class ToCloze:
             fields[self.cloze_roles.extra] = extra
         return fields
 
-    @staticmethod
-    def _split_back(back: str) -> tuple[str, str]:
+    def _split_back(self, back: str) -> tuple[str, str]:
         """The answer, and whatever is left over for Back Extra."""
         blocks = html_model.parse(back).blocks
         if not blocks:
             return "", ""
+
+        if self.back_tail == "cloze":
+            # Everything goes into the cloze, line breaks and all.
+            lines = [_plain(line) for block in blocks for line in _lines(block.items)]
+            return "<br>".join(lines), ""
 
         first, rest = blocks[0], blocks[1:]
         lines = _lines(first.items)
@@ -185,6 +206,8 @@ class ToCloze:
             items = doc.blocks[block_index].items[span[0] : span[1]]
             if index == pronoun:
                 marker = cloze.build(1, answer, _hint_from(items) or None)
+            elif self._skip(items):
+                continue
             else:
                 marker = cloze.build(ordinal, _plain(items))
                 ordinal += 1

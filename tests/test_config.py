@@ -83,6 +83,23 @@ def test_the_cloze_roles_follow_a_renamed_cloze_notetype():
     assert (config.cloze_roles.text, config.cloze_roles.extra) == ("Prompt", "Source")
 
 
+def test_per_transition_settings_have_defaults():
+    config = Config({})
+
+    assert config.t1_extra_bold == "cloze"
+    assert config.t1_back_tail == "back_extra"
+    assert config.t2_split_long_blocks is False
+    assert config.t2_long_block_chars == 200
+
+
+def test_per_transition_settings_can_be_overridden():
+    config = Config({"t1": {"extra_bold": "ignore"}, "t2": {"split_long_blocks": True}})
+
+    assert config.t1_extra_bold == "ignore"
+    assert config.t1_back_tail == "back_extra"  # untouched keys keep their default
+    assert config.t2_split_long_blocks is True
+
+
 def test_marker_tag_names_the_transition():
     assert Config({}).marker_tag("t3") == "smart-edit::t3"
 

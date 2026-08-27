@@ -25,8 +25,16 @@ def build_registry(config: Config) -> list[Transition]:
     is presented before T1" rule — no special case anywhere in the code.
     """
     return [
-        SplitBack(),
-        ToCloze(cloze_notetype=config.cloze_notetype, cloze_roles=config.cloze_roles),
+        SplitBack(
+            split_long_blocks=config.t2_split_long_blocks,
+            long_block_chars=config.t2_long_block_chars,
+        ),
+        ToCloze(
+            cloze_notetype=config.cloze_notetype,
+            cloze_roles=config.cloze_roles,
+            extra_bold=config.t1_extra_bold,
+            back_tail=config.t1_back_tail,
+        ),
         SplitCloze(min_blocks=config.t3_min_blocks),
     ]
 

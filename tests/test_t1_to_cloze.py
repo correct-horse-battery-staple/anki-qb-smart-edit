@@ -155,6 +155,38 @@ def test_a_hint_containing_a_colon_pair_is_made_safe():
     assert cloze.find_markers(output.note.text)[0].hint == "This thing"
 
 
+# --- the two behaviour switches --------------------------------------------
+
+
+def test_extra_bold_can_be_left_alone_instead_of_clozed():
+    t1 = ToCloze("Cloze", CLOZE_ROLES, extra_bold="ignore")
+    note = basic_note("<b>This person</b> wrote <b>Hamlet</b>", "Shakespeare")
+
+    output = t1.run(note)[0]
+
+    assert output.note.text == "{{c1::Shakespeare::This person}} wrote <b>Hamlet</b>"
+
+
+def test_ignoring_extra_bold_does_not_spare_underlines():
+    t1 = ToCloze("Cloze", CLOZE_ROLES, extra_bold="ignore")
+
+    output = t1.run(basic_note(samples.ZEEMAN_FRONT, samples.ZEEMAN_BACK))[0]
+
+    assert "{{c2::William Phillips}}" in output.note.text
+
+
+def test_the_whole_back_can_go_into_the_cloze_instead_of_back_extra():
+    t1 = ToCloze("Cloze", CLOZE_ROLES, back_tail="cloze")
+    note = basic_note(samples.MATTHEWS_FRONT, samples.MATTHEWS_BACK)
+
+    output = t1.run(note)[0]
+
+    assert cloze.find_markers(output.note.text)[0].text == (
+        "Brian Matthews<br>Matthews correlation coefficient"
+    )
+    assert output.note.extra == ""
+
+
 def test_the_transition_describes_itself():
     assert T1.id == "t1"
     assert T1.label

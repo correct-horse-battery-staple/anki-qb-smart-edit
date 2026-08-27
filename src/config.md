@@ -20,13 +20,30 @@ fallback for any notetype not listed. A role whose field the notetype does not
 have is ignored, and an unlisted cloze notetype falls back to its first field
 for `text` and its second for `extra`.
 
-**block_separators** — what separates one paragraph from the next. A `<hr>`, or
-a blank line (two consecutive line breaks). A *single* line break stays inside
-the paragraph.
-
 **marker_tags** — notes this add-on writes are tagged `smart-edit::t3` and so
 on, so `tag:smart-edit::*` finds everything it has touched. `tag_replaced`
 controls whether the rewritten original is tagged as well as the new notes.
 
-**t1**, **t2**, **t3** — per-transition settings. `t3.min_blocks` is how many
-paragraphs a cloze note needs before it can be split.
+A paragraph break is a blank line, or a `<hr>`. A *single* line break stays
+inside the paragraph — so an answer written over two lines is one answer, not
+two cards.
+
+### Per-transition settings
+
+**t1.extra_bold** — what to do with bold text after the first bolded run, which
+is the pronoun. `cloze` makes each one a cloze of its own; `ignore` leaves them
+bold and untouched. Underlined text is clozed either way.
+
+**t1.back_tail** — where the rest of a multi-line back goes. `back_extra` puts
+the first line in the cloze and the rest in Back Extra; `cloze` folds the whole
+back into the cloze, line breaks and all.
+
+**t2.split_long_blocks** — whether a long paragraph of extra information is
+broken into several cards instead of one. Off by default. When on, the split is
+on the paragraph's own line breaks, so a long paragraph written as one unbroken
+sentence stays a single card. The answer itself is never split.
+
+**t2.long_block_chars** — how many characters counts as long.
+
+**t3.min_blocks** — how many paragraphs a cloze note needs before it can be
+split.

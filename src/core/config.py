@@ -21,7 +21,6 @@ DEFAULTS: dict[str, Any] = {
         "*": {"front": "Front", "back": "Back"},
         "Cloze": {"text": "Text", "extra": "Back Extra"},
     },
-    "block_separators": {"hr": True, "double_break": True},
     "marker_tags": {"enabled": True, "prefix": "smart-edit", "tag_replaced": True},
     "t1": {"extra_bold": "cloze", "back_tail": "back_extra"},
     "t2": {"split_long_blocks": False, "long_block_chars": 200},
@@ -62,6 +61,22 @@ class Config:
     @property
     def cloze_notetype(self) -> str:
         return self._get("cloze_notetype")
+
+    @property
+    def t1_extra_bold(self) -> str:
+        return self._section("t1")["extra_bold"]
+
+    @property
+    def t1_back_tail(self) -> str:
+        return self._section("t1")["back_tail"]
+
+    @property
+    def t2_split_long_blocks(self) -> bool:
+        return self._section("t2")["split_long_blocks"]
+
+    @property
+    def t2_long_block_chars(self) -> int:
+        return self._section("t2")["long_block_chars"]
 
     @property
     def t3_min_blocks(self) -> int:

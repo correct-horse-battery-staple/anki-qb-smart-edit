@@ -28,9 +28,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .. import html_model
-from ..html_model import Doc
+from ..html_model import Block, Doc, SoftBreak
 from ..note_view import NoteView
 from ..transition import Output, Verdict
+
+
+def _split_on_lines(block: Block) -> list[Block]:
+    """One block per soft line, or the block itself if it has only one line."""
+    lines: list[list] = [[]]
+    for item in block.items:
+        if isinstance(item, SoftBreak):
+            lines.append([])
+        else:
+            lines[-1].append(item)
+    if len(lines) < 2:
+        return [block]
+    return [block.rewritten(line) for line in lines if line]
 
 
 @dataclass
@@ -38,6 +51,10 @@ class SplitBack:
     """See the module docstring for the rule."""
 
     min_blocks: int = 2
+    # Off by default: one card per paragraph is predictable, and a length
+    # threshold is a judgement call worth watching the add-on make first.
+    split_long_blocks: bool = False
+    long_block_chars: int = 200
 
     id = "t2"
     label = "Split extra info off the back"
@@ -63,7 +80,22 @@ class SplitBack:
 
         outputs = [Output(note.with_fields(back=answer), "replace")]
         for block in blocks[1:]:
-            new = note.with_fields(front=Doc(blocks=[block]).html(), back=answer)
-            new.note_id = None
-            outputs.append(Output(new, "new"))
+            for piece in self._pieces(block):
+                new = note.with_fields(front=Doc(blocks=[piece]).html(), back=answer)
+                new.note_id = None
+                outputs.append(Output(new, "new"))
         return outputs
+
+    def _pieces(self, block: Block) -> list[Block]:
+        """A long extra paragraph broken up further, if that was asked for.
+
+        The split is on the paragraph's own soft line breaks: they are where the
+        author already decided one thought ends, so no sentence-splitting
+        guesswork is involved. A long paragraph with no line breaks in it stays
+        one card.
+
+        The answer never goes through here, however long it is.
+        """
+        if not self.split_long_blocks or len(block.text) <= self.long_block_chars:
+            return [block]
+        return _split_on_lines(block)

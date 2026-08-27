@@ -108,6 +108,60 @@ def test_a_back_whose_answer_is_blank_does_not_qualify():
     assert T2.run(basic_note("q", "<br><br>only extra<br><br>more"))[0].note.back
 
 
+# --- splitting a long block further ----------------------------------------
+
+LONG_EXTRA = (
+    "answer<br><br>the first thing worth knowing about it, at some length<br>"
+    "the second thing worth knowing, also at length"
+)
+
+
+def test_a_long_extra_block_is_one_card_by_default():
+    outputs = SplitBack().run(basic_note("q", LONG_EXTRA))
+
+    assert len(outputs) == 2
+    assert outputs[1].note.front.count("<br>") == 1
+
+
+def test_a_long_extra_block_splits_on_its_lines_when_enabled():
+    t2 = SplitBack(split_long_blocks=True, long_block_chars=40)
+
+    outputs = t2.run(basic_note("q", LONG_EXTRA))
+
+    assert len(outputs) == 3
+    assert outputs[1].note.front == (
+        "the first thing worth knowing about it, at some length"
+    )
+    assert outputs[2].note.front == "the second thing worth knowing, also at length"
+
+
+def test_a_short_block_is_left_alone_even_when_splitting_is_enabled():
+    t2 = SplitBack(split_long_blocks=True, long_block_chars=200)
+
+    outputs = t2.run(basic_note("q", LONG_EXTRA))
+
+    assert len(outputs) == 2
+
+
+def test_a_long_block_with_nothing_to_split_on_stays_one_card():
+    t2 = SplitBack(split_long_blocks=True, long_block_chars=10)
+    note = basic_note("q", "answer<br><br>one long unbroken sentence of extra prose")
+
+    outputs = t2.run(note)
+
+    assert len(outputs) == 2
+
+
+def test_the_answer_is_never_split_however_long_it_is():
+    t2 = SplitBack(split_long_blocks=True, long_block_chars=10)
+
+    outputs = t2.run(basic_note("q", samples.BRANGWYN_BACK))
+
+    assert outputs[0].note.back == (
+        "British Empire Panels (1928-1934)<br>Frank Brangwyn"
+    )
+
+
 def test_tags_are_carried_over_to_the_new_cards():
     outputs = T2.run(basic_note("q", samples.BRANGWYN_BACK, tags=["art"]))
 
