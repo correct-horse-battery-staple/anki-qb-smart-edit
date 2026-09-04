@@ -80,6 +80,42 @@ def renumber(source: str) -> str:
     return "".join(out)
 
 
+def strip_markers(source: str) -> str:
+    """Unwrap every marker in `source`, keeping its text and dropping its hint.
+
+    The result is the same prose with nothing hidden, which is what a block
+    demoted to context on someone else's card should look like.
+    """
+    out = []
+    cursor = 0
+    for marker in find_markers(source):
+        out.append(source[cursor : marker.start])
+        out.append(marker.text)
+        cursor = marker.end
+    out.append(source[cursor:])
+    return "".join(out)
+
+
+def strip_ordinals(source: str, ordinals: set[int]) -> str:
+    """Unwrap only the markers whose ordinal is in `ordinals`; leave the rest.
+
+    Same idea as `strip_markers`, scoped to specific ordinals: a fact demoted
+    to context should stop being asked everywhere it was clozed, not only
+    where it first appears.
+    """
+    out = []
+    cursor = 0
+    for marker in find_markers(source):
+        out.append(source[cursor : marker.start])
+        if marker.ordinal in ordinals:
+            out.append(marker.text)
+        else:
+            out.append(source[marker.start : marker.end])
+        cursor = marker.end
+    out.append(source[cursor:])
+    return "".join(out)
+
+
 def build(ordinal: int, text: str, hint: str | None = None) -> str:
     """Render one marker."""
     if hint is None:

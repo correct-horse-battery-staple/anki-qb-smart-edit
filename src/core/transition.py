@@ -13,7 +13,7 @@ documentation therefore cannot drift apart.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .note_view import NoteView
@@ -49,6 +49,10 @@ class Output:
     # changes what kind of note it is (T1 turns front/back into cloze). None
     # means leave the notetype alone.
     convert_to: str | None = None
+    # Original ordinal -> this note's renumbered ordinal, for every marker
+    # that survived onto it. Empty for transitions that don't renumber
+    # clozes across a split. See core/transitions/t3_split_cloze.py.
+    ordinal_map: dict[int, int] = field(default_factory=dict)
 
 
 class Transition(Protocol):

@@ -38,7 +38,9 @@ def basic_note(front, back):
 def test_t3_shares_the_key_fact_and_offers_the_rest():
     proposal = SplitCloze().propose(cloze_note(samples.FISHER_TEXT))
 
-    assert proposal.shared.startswith("{{c3::<i>The Design of Experiments</i>}}")
+    assert proposal.shared.startswith(
+        "{{c3::<i>The Design of Experiments</i>}} (1935):"
+    )
     assert len(proposal.parts) == 3
     assert proposal.parts[0].html.startswith("-introduced the concept")
 
@@ -80,11 +82,16 @@ def test_unticking_everything_produces_nothing():
 
 
 def test_editing_a_part_shows_up_in_its_card():
-    proposal = SplitCloze().propose(cloze_note(samples.IAIA_TEXT))
+    # IAIA_TEXT's own two candidate parts collapse into one group once its
+    # marker-less third block folds onto the second, so a note with two
+    # genuinely independent secondary facts is used here instead.
+    proposal = SplitCloze().propose(
+        cloze_note("{{c1::key}}<br><br>{{c2::first}} fact<br><br>{{c3::second}} fact")
+    )
 
     proposal.parts[1].html = "was {{c9::left-handed}}"
 
-    assert proposal.outputs()[1].note.text.endswith("was {{c2::left-handed}}")
+    assert proposal.outputs()[1].note.text.endswith("was {{c1::left-handed}}")
 
 
 def test_editing_the_shared_part_shows_up_in_every_card():
@@ -98,27 +105,42 @@ def test_editing_the_shared_part_shows_up_in_every_card():
 # --- the normalisation the shared part makes possible ----------------------
 
 
-def test_the_shared_fact_keeps_the_same_cloze_number_on_every_card():
+def test_the_shared_fact_is_unclozed_on_every_card_but_the_replacement():
     proposal = SplitCloze().propose(cloze_note(samples.FISHER_TEXT))
 
-    for output in proposal.outputs():
-        markers = cloze.find_markers(output.note.text)
-        assert markers[0].ordinal == 1
-        assert markers[0].text == "<i>The Design of Experiments</i>"
-        assert markers[1].ordinal == 2
-        assert markers[1].text == "Ronald Fisher"
+    outputs = proposal.outputs()
 
-
-def test_the_shared_numbering_does_not_move_when_parts_are_unticked():
-    proposal = SplitCloze().propose(cloze_note(samples.FISHER_TEXT))
-    before = [cloze.ordinals_in_order(o.note.text)[:2] for o in proposal.outputs()]
-
-    proposal.parts[0].selected = False
-
-    assert all(ordinals == [1, 2] for ordinals in before)
-    assert all(
-        cloze.ordinals_in_order(o.note.text)[:2] == [1, 2] for o in proposal.outputs()
+    assert outputs[0].note.text.startswith(
+        "{{c1::<i>The Design of Experiments</i>}} (1935):<br>-was written by&nbsp;"
+        "{{c2::Ronald Fisher}}<br><br>"
     )
+    for output in outputs[1:]:
+        assert output.note.text.startswith(
+            "<i>The Design of Experiments</i> (1935):<br>-was written by&nbsp;"
+            "Ronald Fisher<br><br>"
+        )
+
+
+def test_a_cloze_added_to_the_shared_text_is_asked_on_the_replacement_only():
+    proposal = SplitCloze().propose(cloze_note(samples.FISHER_TEXT))
+
+    proposal.shared = "{{c9::Fisher}}'s book"
+
+    outputs = proposal.outputs()
+    assert outputs[0].note.text.startswith("{{c1::Fisher}}'s book<br><br>")
+    assert all(o.note.text.startswith("Fisher's book<br><br>") for o in outputs[1:])
+
+
+def test_the_numbering_of_a_card_does_not_move_when_a_later_part_is_unticked():
+    # The shared text is read first on every card, so a card's ordinals depend
+    # on its own part alone -- unticking something after it cannot move them.
+    proposal = SplitCloze().propose(cloze_note(samples.FISHER_TEXT))
+    before = [cloze.ordinals_in_order(o.note.text) for o in proposal.outputs()]
+
+    proposal.parts[2].selected = False
+
+    after = [cloze.ordinals_in_order(o.note.text) for o in proposal.outputs()]
+    assert after == before[:2]
 
 
 def test_every_card_is_numbered_contiguously_from_one():
