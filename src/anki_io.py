@@ -113,6 +113,7 @@ def snapshot_cards(note: Note) -> dict[int, CardSnapshot]:
 
 
 def _card_at(col: Any, note_id: int, ord: int) -> Any:
+    """The card at `ord` on the note `note_id` actually has right now."""
     for card in col.get_note(NoteId(note_id)).cards():
         if card.ord == ord:
             return card
@@ -208,14 +209,13 @@ def apply_outputs(
 
         if needs_schedule:
             added_iter = iter(added_ids)
-            destinations = [
-                (
-                    NoteId(replace_output.note.note_id)
-                    if output.action == "replace"
-                    else next(added_iter),
-                    output.ordinal_map,
-                )
+            output_note_ids = [
+                NoteId(output.note.note_id) if output.action == "replace" else next(added_iter)
                 for output in outputs
+            ]
+            destinations = [
+                (note_id, output.ordinal_map)
+                for note_id, output in zip(output_note_ids, outputs)
                 if output.ordinal_map
             ]
             schedule_steps = build_schedule_plan(
