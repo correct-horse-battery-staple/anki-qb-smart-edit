@@ -77,13 +77,13 @@ def build_schedule_plan(
             source_pos = (source_note_id, old_ordinal - 1)
             dest_pos = (dest_note_id, new_ordinal - 1)
             destination_positions.add(dest_pos)
-            if source_pos == dest_pos:
-                continue  # already the right card in the right place
             if source_pos[1] not in source_cards:
                 raise KeyError(
                     f"ordinal_map references original ordinal {old_ordinal}, "
                     "but no card snapshot exists for it"
                 )
+            if source_pos == dest_pos:
+                continue  # already the right card in the right place
             steps.append(
                 WriteSchedule(
                     note_id=dest_pos[0],

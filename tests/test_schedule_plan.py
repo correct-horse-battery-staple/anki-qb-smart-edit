@@ -122,3 +122,13 @@ def test_a_missing_source_snapshot_raises():
             source_cards={},
             destinations=[(1, {1: 2})],
         )
+
+
+def test_an_identity_mapped_ordinal_with_missing_snapshot_raises():
+    """Missing snapshot should raise even for identity mappings (source_pos == dest_pos)."""
+    with pytest.raises(KeyError):
+        build_schedule_plan(
+            source_note_id=1,
+            source_cards={},
+            destinations=[(1, {1: 1})],  # identity: note 1, ordinal 1 -> 1
+        )
