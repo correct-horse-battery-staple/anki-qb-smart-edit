@@ -17,8 +17,9 @@ from aqt.operations import CollectionOp
 
 from .core.config import Config
 from .core.note_view import NoteView
+from .core.schedule_plan import CardSnapshot, DeleteCard, ScheduleStep, WriteSchedule, build_schedule_plan
 from .core.transition import Output
-from .core.write_plan import Convert, Step, Update, build_plan
+from .core.write_plan import Add, Convert, Step, Update, build_plan
 
 # anki.consts.MODEL_CLOZE — imported by value so a rename upstream cannot make
 # the add-on fail at import time.
@@ -97,18 +98,57 @@ def _write_fields_into(note: Note, fields: dict[str, str]) -> None:
             note[name] = value
 
 
-def run_step(col: Any, step: Step, deck_id: DeckId, source_notetype: dict[str, Any]) -> None:
-    """Carry out one planned step. See core/write_plan.py for the decisions."""
+# The Card fields CardSnapshot clones. Order matches CardSnapshot's fields.
+SCHEDULE_FIELDS = (
+    "type", "queue", "due", "ivl", "factor", "reps", "lapses", "left", "odue", "odid", "flags",
+)
+
+
+def snapshot_cards(note: Note) -> dict[int, CardSnapshot]:
+    """One CardSnapshot per card on `note`, keyed by its ord."""
+    return {
+        card.ord: CardSnapshot(**{field: getattr(card, field) for field in SCHEDULE_FIELDS})
+        for card in note.cards()
+    }
+
+
+def _card_at(col: Any, note_id: int, ord: int) -> Any:
+    for card in col.get_note(NoteId(note_id)).cards():
+        if card.ord == ord:
+            return card
+    raise ValueError(f"note {note_id} has no card at ord {ord}")
+
+
+def apply_schedule_steps(col: Any, steps: list[ScheduleStep]) -> None:
+    """Carry out a schedule plan against the real collection."""
+    for step in steps:
+        if isinstance(step, WriteSchedule):
+            card = _card_at(col, step.note_id, step.ord)
+            for field in SCHEDULE_FIELDS:
+                setattr(card, field, getattr(step.snapshot, field))
+            col.update_card(card)
+        else:
+            card = _card_at(col, step.note_id, step.ord)
+            col.remove_cards_and_orphaned_notes([card.id])
+
+
+def run_step(col: Any, step: Step, deck_id: DeckId, source_notetype: dict[str, Any]) -> NoteId:
+    """Carry out one planned step, returning the id of the note it touched.
+
+    See core/write_plan.py for the decisions.
+    """
     if isinstance(step, Convert):
         target = notetype_by_name(col, step.notetype)
         if target is None:
             raise ValueError(f"no notetype called {step.notetype!r}")
         convert_notetype(col, NoteId(step.note_id), target)
+        return NoteId(step.note_id)
     elif isinstance(step, Update):
         note = col.get_note(NoteId(step.note_id))
         _write_fields_into(note, step.fields)
         note.tags = list(step.tags)
         col.update_note(note)
+        return NoteId(step.note_id)
     else:
         notetype = source_notetype
         if step.notetype:
@@ -119,6 +159,7 @@ def run_step(col: Any, step: Step, deck_id: DeckId, source_notetype: dict[str, A
         _write_fields_into(note, step.fields)
         note.tags = list(step.tags)
         col.add_note(note, deck_id)
+        return NoteId(note.id)
 
 
 def apply_outputs(
@@ -147,8 +188,41 @@ def apply_outputs(
 
     def op(col: Any) -> Any:
         position = col.add_custom_undo_entry(f"Smart Edit: {transition_label}")
+
+        # Per the design (docs/superpowers/specs/2026-09-04-...): if the
+        # replacement result was unticked, the original note is untouched and
+        # this transfer does not run at all.
+        replace_output = next((o for o in outputs if o.action == "replace"), None)
+        needs_schedule = replace_output is not None and any(o.ordinal_map for o in outputs)
+        source_cards = (
+            snapshot_cards(col.get_note(NoteId(replace_output.note.note_id)))
+            if needs_schedule
+            else {}
+        )
+
+        added_ids: list[NoteId] = []
         for step in plan:
-            run_step(col, step, deck_id, notetype)
+            note_id = run_step(col, step, deck_id, notetype)
+            if isinstance(step, Add):
+                added_ids.append(note_id)
+
+        if needs_schedule:
+            added_iter = iter(added_ids)
+            destinations = [
+                (
+                    NoteId(replace_output.note.note_id)
+                    if output.action == "replace"
+                    else next(added_iter),
+                    output.ordinal_map,
+                )
+                for output in outputs
+                if output.ordinal_map
+            ]
+            schedule_steps = build_schedule_plan(
+                replace_output.note.note_id, source_cards, destinations
+            )
+            apply_schedule_steps(col, schedule_steps)
+
         return col.merge_undo_entries(position)
 
     CollectionOp(parent=parent, op=op).success(on_success).run_in_background()
