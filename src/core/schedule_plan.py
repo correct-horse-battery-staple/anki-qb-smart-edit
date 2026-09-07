@@ -12,16 +12,24 @@ snapshot, and which now-unneeded rows should go.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
+
+from . import cloze
 
 
 @dataclass(frozen=True)
 class CardSnapshot:
-    """Everything about a card's scheduling except its identity.
+    """Everything about a card's pre-FSRS scheduling, except its identity.
 
-    A full clone of Anki's schedulable fields, not a curated subset: a card
-    that was suspended, buried, or sitting in a filtered deck should still be
-    that way after the split.
+    Covers interval, ease, due date, reps/lapses, suspended/buried state, and
+    filtered-deck membership -- a card that was suspended, buried, or sitting
+    in a filtered deck should still be that way after the split. Does NOT
+    cover FSRS's memory-state fields (not all Anki versions even have them;
+    this add-on's floor is min_point_version 231000 / Anki 23.10) or revlog
+    rows: Anki has no public API to migrate review-log entries onto a
+    different card id, so a transferred card's Card Info review history
+    starts empty even though its scheduling state carries over.
     """
 
     type: int
@@ -35,6 +43,20 @@ class CardSnapshot:
     odue: int
     odid: int
     flags: int
+
+
+def normalize_filtered_deck(snapshot: CardSnapshot) -> CardSnapshot:
+    """A card's scheduling as it should read once removed from a filtered deck.
+
+    The destination card this snapshot is written onto is never actually placed
+    in the source's filtered deck (see docs/anki-api-notes.md) -- cloning `odid`
+    verbatim would leave a row whose did/odid disagree about whether it's
+    filtered. A card that wasn't in a filtered deck (odid == 0) is returned
+    unchanged.
+    """
+    if not snapshot.odid:
+        return snapshot
+    return dataclasses.replace(snapshot, due=snapshot.odue, odid=0, odue=0)
 
 
 @dataclass(frozen=True)
@@ -55,6 +77,15 @@ class DeleteCard:
 
 
 ScheduleStep = WriteSchedule | DeleteCard
+
+
+def ordinal_map_is_current(text: str, ordinal_map: dict[int, int]) -> bool:
+    """Whether `ordinal_map`'s new ordinals still match what `text` actually clozes.
+
+    A dialog edit can add, remove, or renumber clozes after `ordinal_map` was
+    computed; using a stale map to move scheduling would misattribute it.
+    """
+    return set(cloze.ordinals_in_order(text)) == set(ordinal_map.values())
 
 
 def build_schedule_plan(

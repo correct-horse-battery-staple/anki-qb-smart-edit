@@ -5,6 +5,8 @@ from core.schedule_plan import (
     DeleteCard,
     WriteSchedule,
     build_schedule_plan,
+    normalize_filtered_deck,
+    ordinal_map_is_current,
 )
 
 
@@ -132,3 +134,58 @@ def test_an_identity_mapped_ordinal_with_missing_snapshot_raises():
             source_cards={},
             destinations=[(1, {1: 1})],  # identity: note 1, ordinal 1 -> 1
         )
+
+
+def test_writes_are_ordered_before_deletes():
+    snap_a = snapshot()
+    snap_b = snapshot(due=99)
+    source_cards = {0: snap_a, 5: snap_b}
+
+    steps = build_schedule_plan(
+        source_note_id=1,
+        source_cards=source_cards,
+        destinations=[(2, {1: 1})],  # moves ord 0's fact to note 2; ord 5 is dropped entirely
+    )
+
+    write_positions = [i for i, s in enumerate(steps) if isinstance(s, WriteSchedule)]
+    delete_positions = [i for i, s in enumerate(steps) if isinstance(s, DeleteCard)]
+    assert max(write_positions, default=-1) < min(delete_positions, default=len(steps))
+
+
+# --- ordinal_map_is_current -------------------------------------------------
+
+
+def test_ordinal_map_matching_the_texts_actual_ordinals_is_current():
+    text = "{{c1::alpha}} {{c2::beta}}"
+    assert ordinal_map_is_current(text, {1: 1, 2: 2}) is True
+
+
+def test_ordinal_map_naming_a_deleted_ordinal_is_not_current():
+    # The map still claims ordinal 2 landed somewhere, but the dialog edit
+    # removed that cloze from the text entirely.
+    text = "{{c1::alpha}}"
+    assert ordinal_map_is_current(text, {1: 1, 2: 2}) is False
+
+
+def test_ordinal_map_missing_an_added_ordinal_is_not_current():
+    # The dialog edit added a new cloze that the map was never computed for.
+    text = "{{c1::alpha}} {{c2::beta}}"
+    assert ordinal_map_is_current(text, {1: 1}) is False
+
+
+# --- normalize_filtered_deck -------------------------------------------------
+
+
+def test_normalize_filtered_deck_leaves_a_non_filtered_snapshot_unchanged():
+    snap = snapshot(odid=0, odue=0)
+    assert normalize_filtered_deck(snap) == snap
+
+
+def test_normalize_filtered_deck_resolves_a_filtered_snapshot():
+    snap = snapshot(due=100, odue=555, odid=42)
+
+    normalized = normalize_filtered_deck(snap)
+
+    assert normalized.due == 555
+    assert normalized.odid == 0
+    assert normalized.odue == 0

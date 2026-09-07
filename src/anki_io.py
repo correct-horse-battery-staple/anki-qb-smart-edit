@@ -17,7 +17,15 @@ from aqt.operations import CollectionOp
 
 from .core.config import Config
 from .core.note_view import NoteView
-from .core.schedule_plan import CardSnapshot, DeleteCard, ScheduleStep, WriteSchedule, build_schedule_plan
+from .core.schedule_plan import (
+    CardSnapshot,
+    DeleteCard,
+    ScheduleStep,
+    WriteSchedule,
+    build_schedule_plan,
+    normalize_filtered_deck,
+    ordinal_map_is_current,
+)
 from .core.transition import Output
 from .core.write_plan import Add, Convert, Step, Update, build_plan
 
@@ -107,7 +115,9 @@ SCHEDULE_FIELDS = (
 def snapshot_cards(note: Note) -> dict[int, CardSnapshot]:
     """One CardSnapshot per card on `note`, keyed by its ord."""
     return {
-        card.ord: CardSnapshot(**{field: getattr(card, field) for field in SCHEDULE_FIELDS})
+        card.ord: normalize_filtered_deck(
+            CardSnapshot(**{field: getattr(card, field) for field in SCHEDULE_FIELDS})
+        )
         for card in note.cards()
     }
 
@@ -195,6 +205,16 @@ def apply_outputs(
         # this transfer does not run at all.
         replace_output = next((o for o in outputs if o.action == "replace"), None)
         needs_schedule = replace_output is not None and any(o.ordinal_map for o in outputs)
+        # A review-dialog edit can add, remove, or renumber clozes after
+        # ordinal_map was computed at assemble() time; a stale map would
+        # misattribute one fact's scheduling onto another. Bail out to
+        # Anki's default card generation for the whole run rather than risk
+        # a partial, wrong transfer.
+        if needs_schedule and any(
+            output.ordinal_map and not ordinal_map_is_current(output.note.text, output.ordinal_map)
+            for output in outputs
+        ):
+            needs_schedule = False
         source_cards = (
             snapshot_cards(col.get_note(NoteId(replace_output.note.note_id)))
             if needs_schedule
@@ -208,6 +228,12 @@ def apply_outputs(
                 added_ids.append(note_id)
 
         if needs_schedule:
+            expected_new = sum(1 for output in outputs if output.action != "replace")
+            if len(added_ids) != expected_new:
+                raise AssertionError(
+                    f"expected {expected_new} added note ids for scheduling transfer, "
+                    f"got {len(added_ids)}"
+                )
             added_iter = iter(added_ids)
             output_note_ids = [
                 NoteId(output.note.note_id) if output.action == "replace" else next(added_iter)
