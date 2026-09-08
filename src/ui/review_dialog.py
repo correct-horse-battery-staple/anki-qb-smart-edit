@@ -169,18 +169,28 @@ class ReviewDialog(QDialog):
 
     def _show_current(self) -> None:
         note = self.notes[self.index]
-        slot = self.proposal.slots[self.index]
+        output = self.outputs[self.index]
+        slot_index = output.slot_index
         self.position_label.setText(f"Result {self.index + 1} of {len(self.notes)}")
         self.action_label.setText(
-            "replaces the original"
-            if self.outputs[self.index].action == "replace"
-            else "new note"
+            "replaces the original" if output.action == "replace" else "new note"
         )
         self.previous_button.setEnabled(self.index > 0)
         self.next_button.setEnabled(self.index < len(self.notes) - 1)
-        self.merge_previous_button.setEnabled(self.index > 0)
-        self.merge_next_button.setEnabled(self.index < len(self.notes) - 1)
-        self.unmerge_button.setEnabled(len(slot.parts) > 1)
+        # Merge/unmerge operate in slot-space, not display-space: a slot index
+        # of None (T2's replacement, built from the shared answer alone, not
+        # any single slot) can never be merged or unmerged. Checking slot-space
+        # boundaries here (not display-adjacency) is what keeps this agreeing
+        # with what _merge/_unmerge actually do -- see their docstrings.
+        self.merge_previous_button.setEnabled(
+            slot_index is not None and slot_index > 0
+        )
+        self.merge_next_button.setEnabled(
+            slot_index is not None and slot_index < len(self.proposal.slots) - 1
+        )
+        self.unmerge_button.setEnabled(
+            slot_index is not None and len(self.proposal.slots[slot_index].parts) > 1
+        )
         self.editor.set_note(note)
 
     def _flush(self, then: Callable[[], None]) -> None:
@@ -193,21 +203,37 @@ class ReviewDialog(QDialog):
     # --- merging -------------------------------------------------------------
 
     def _merge(self, direction: str) -> None:
+        """Merge the slot behind the current card with its slot-space neighbor.
+
+        The display range being replaced ([lo, old_hi), the two consecutive
+        *display* positions currently showing the two slots involved) is
+        always self.index and its display-adjacent neighbor, regardless of
+        what slot_index either one carries -- merging two slots always
+        collapses their two outputs, wherever they are, into one output at
+        the lower of the two display positions. Only the *operation* --
+        which two slots -- needs slot_index; the range to splice does not.
+        """
         index = self.index
+        slot_index = self.outputs[index].slot_index
+        if slot_index is None:
+            return  # button should have been disabled; ignore defensively
         if direction == "previous":
             lo, old_hi = index - 1, index + 1
         else:
             lo, old_hi = index, index + 2
         try:
-            self.proposal.merge(index, direction)
+            self.proposal.merge(slot_index, direction)
         except ValueError:
             return  # button should have been disabled; ignore defensively
         self._replace_range(lo, old_hi, focus_index=lo)
 
     def _unmerge(self) -> None:
         index = self.index
+        slot_index = self.outputs[index].slot_index
+        if slot_index is None:
+            return  # button should have been disabled; ignore defensively
         try:
-            self.proposal.unmerge(index)
+            self.proposal.unmerge(slot_index)
         except ValueError:
             return  # button should have been disabled; ignore defensively
         self._replace_range(index, index + 1, focus_index=index)

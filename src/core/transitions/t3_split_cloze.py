@@ -80,7 +80,7 @@ class SplitCloze:
             key_ordinals = set(cloze.ordinals_in_order(shared))
             context = cloze.strip_markers(shared)
             outputs: list[Output] = []
-            for html in selected:
+            for index, html in enumerate(selected):
                 # The replacement keeps the key fact clozed; every note added
                 # after it takes the key fact as context only — and so must
                 # lose any other occurrence of a key-fact ordinal too, or the
@@ -94,10 +94,14 @@ class SplitCloze:
                 text, ordinal_map = normalize.assemble_cloze(key_fact, html)
                 result = note.with_fields(text=text)
                 if not outputs:
-                    outputs.append(Output(result, "replace", ordinal_map=ordinal_map))
+                    outputs.append(
+                        Output(result, "replace", ordinal_map=ordinal_map, slot_index=index)
+                    )
                 else:
                     result.note_id = None
-                    outputs.append(Output(result, "new", ordinal_map=ordinal_map))
+                    outputs.append(
+                        Output(result, "new", ordinal_map=ordinal_map, slot_index=index)
+                    )
             return outputs
 
         return Proposal(

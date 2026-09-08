@@ -53,6 +53,10 @@ class Output:
     # that survived onto it. Empty for transitions that don't renumber
     # clozes across a split. See core/transitions/t3_split_cloze.py.
     ordinal_map: dict[int, int] = field(default_factory=dict)
+    # Which slot (see core/proposal.py) this note came from, for the review
+    # dialog's merge/unmerge controls -- None for an output not derived from
+    # any single slot (T2's replacement, built from the shared answer alone).
+    slot_index: int | None = None
 
 
 class Transition(Protocol):

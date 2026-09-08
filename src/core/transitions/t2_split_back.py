@@ -83,12 +83,13 @@ class SplitBack:
 
         def assemble(answer: str, selected: list[str]) -> list[Output]:
             # Trimming the original is the point of the change, not one of the
-            # choices: it happens even if no new cards are wanted.
+            # choices: it happens even if no new cards are wanted. It isn't
+            # derived from any single slot, so it has no slot_index.
             outputs = [Output(note.with_fields(back=answer), "replace")]
-            for front in selected:
+            for index, front in enumerate(selected):
                 new = note.with_fields(front=front, back=answer)
                 new.note_id = None
-                outputs.append(Output(new, "new"))
+                outputs.append(Output(new, "new", slot_index=index))
             return outputs
 
         parts = [

@@ -151,6 +151,23 @@ def test_t2_new_cards_ask_for_the_shared_answer():
     assert outputs[1].note.front.startswith("in the Brangwyn Hall")
 
 
+def test_t2_outputs_carry_their_slot_index():
+    proposal = SplitBack().propose(basic_note("q", samples.SCHNEEMANN_BACK))
+
+    outputs = proposal.outputs()
+
+    assert outputs[0].slot_index is None  # the replace card, not slot-derived
+    assert [o.slot_index for o in outputs[1:]] == [0, 1, 2]
+
+
+def test_t3_outputs_carry_their_slot_index():
+    proposal = SplitCloze().propose(cloze_note(samples.FISHER_TEXT))
+
+    outputs = proposal.outputs()
+
+    assert [o.slot_index for o in outputs] == [0, 1, 2]
+
+
 # --- T1: one card, nothing shared ------------------------------------------
 
 
