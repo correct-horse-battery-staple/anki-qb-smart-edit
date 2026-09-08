@@ -52,28 +52,37 @@ def run_on_note(
         )
         chosen = applicable[index]
 
-    outputs = chosen.run(view)
+    proposal = chosen.propose(view)
+    outputs = proposal.outputs()
     if not outputs:
         tooltip(f"{chosen.label}: nothing to produce.", parent=parent)
         return
 
-    # Resolve each result's notetype before anything is shown: a transition can
-    # convert the note (T1 turns front/back into cloze), and a misconfigured
-    # cloze_notetype should be a tooltip now rather than an error mid-write.
-    notetypes = []
-    for output in outputs:
-        if output.convert_to:
-            notetype = anki_io.notetype_by_name(mw.col, output.convert_to)
-            if notetype is None:
-                tooltip(
-                    f"Smart Edit: no notetype called “{output.convert_to}”. "
-                    "Set cloze_notetype in the add-on config.",
-                    parent=parent,
-                )
-                return
-        else:
-            notetype = note.note_type()
-        notetypes.append(notetype)
+    def notetypes_for(outputs: list[Any]) -> list[Any] | None:
+        """One resolved notetype per output, or None if one couldn't be
+        resolved -- a transition can convert the note (T1 turns front/back
+        into cloze), and a misconfigured cloze_notetype should be a tooltip
+        rather than an error mid-write.
+        """
+        resolved = []
+        for output in outputs:
+            if output.convert_to:
+                notetype = anki_io.notetype_by_name(mw.col, output.convert_to)
+                if notetype is None:
+                    tooltip(
+                        f"Smart Edit: no notetype called “{output.convert_to}”. "
+                        "Set cloze_notetype in the add-on config.",
+                        parent=parent,
+                    )
+                    return None
+            else:
+                notetype = note.note_type()
+            resolved.append(notetype)
+        return resolved
+
+    notetypes = notetypes_for(outputs)
+    if notetypes is None:
+        return
 
     def on_accept(outputs: list[Any]) -> None:
         anki_io.apply_outputs(
@@ -87,7 +96,7 @@ def run_on_note(
             on_success=lambda _changes: _applied(len(outputs), on_applied),
         )
 
-    dialog = ReviewDialog(mw, parent, chosen, outputs, notetypes, on_accept)
+    dialog = ReviewDialog(mw, parent, chosen, proposal, notetypes_for, on_accept)
     dialog.show()
 
 

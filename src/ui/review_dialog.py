@@ -6,10 +6,17 @@ that mode the editor never writes to the collection by itself (see
 `editor_legacy.py`, `if not self.addMode: self._save_current_note()`), which is
 what lets the dialog hold unsaved notes and write nothing until Apply.
 
-Each result also carries a tick. Untick one and it is not written: the results a
-transition proposes are a suggestion, and the third card off a long note is often
-not worth having. Unticking the result marked "replaces the original" leaves the
-original note exactly as it was.
+The dialog holds the live `Proposal`, not a finished list of results:
+merging two results combines their content into one editable card, and
+unmerging splits a merged result back into its original parts. Every
+arrangement of slots always produces a note for each slot -- there is no way
+to simply discard a slot's content, only to fold it into a neighbor.
+
+A merge or unmerge only rebuilds the note(s) at the position(s) it actually
+changed (`_replace_range`); every other note -- edited or not -- is left
+alone. That is what lets you edit one card, then freely merge or unmerge
+elsewhere, without losing that edit: only merging or unmerging the edited
+card itself discards its edit, since that card's content is re-derived fresh.
 """
 
 from __future__ import annotations
@@ -20,7 +27,6 @@ from typing import Any
 import aqt
 from anki.notes import Note
 from aqt.qt import (
-    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
@@ -30,8 +36,9 @@ from aqt.qt import (
     QWidget,
     qconnect,
 )
-from aqt.utils import restoreGeom, saveGeom
+from aqt.utils import restoreGeom, saveGeom, tooltip
 
+from ..core.proposal import Proposal
 from ..core.transition import Output
 
 GEOM_KEY = "smart_edit_review"
@@ -43,15 +50,15 @@ def _editor_class() -> Any:
 
 
 class ReviewDialog(QDialog):
-    """Shows one unsaved note per result, with arrows to move between them."""
+    """Shows one unsaved note per slot, with arrows to move between them."""
 
     def __init__(
         self,
         mw: Any,
         parent: QWidget,
         transition: Any,
-        outputs: list[Output],
-        notetypes: list[dict[str, Any]],
+        proposal: Proposal,
+        notetypes_for: Callable[[list[Output]], list[dict[str, Any]] | None],
         on_accept: Callable[[list[Output]], None],
     ) -> None:
         super().__init__(parent)
@@ -61,27 +68,28 @@ class ReviewDialog(QDialog):
         self.smart_edit_owned = True
         self.mw = mw
         self.transition = transition
-        self.outputs = outputs
+        self.proposal = proposal
+        self.notetypes_for = notetypes_for
         self.on_accept = on_accept
         self.index = 0
-        self.included = [True] * len(outputs)
-
-        # One unsaved note per result, each of the notetype that result will end
-        # up as — which is not the source notetype when the transition converts
-        # it. These are never added to the collection; they exist so the editor
-        # has something real to edit.
-        self.notes: list[Note] = []
-        for output, notetype in zip(outputs, notetypes):
-            note = mw.col.new_note(notetype)
-            for name, value in output.note.fields.items():
-                if name in note:
-                    note[name] = value
-            note.tags = list(output.note.tags)
-            self.notes.append(note)
 
         self.setWindowTitle(f"Smart Edit — {transition.label}")
         self._build()
         restoreGeom(self, GEOM_KEY)
+
+        # Nothing to preserve yet: build every note from scratch.
+        outputs = self.proposal.outputs()
+        notetypes = self.notetypes_for(outputs)
+        if notetypes is None:
+            # flow.py already validated this before opening the dialog, so
+            # this should be unreachable; fail loudly rather than open a
+            # broken dialog if it somehow isn't.
+            raise ValueError("no valid notetypes for the initial proposal")
+        self.outputs = outputs
+        self.notes = [
+            self._new_note(output, notetype)
+            for output, notetype in zip(outputs, notetypes)
+        ]
         self._show_current()
 
     # --- construction ------------------------------------------------------
@@ -93,28 +101,30 @@ class ReviewDialog(QDialog):
         rule.setWordWrap(True)
         layout.addWidget(rule)
 
-        # The whole row is about choosing between results, so with one result
-        # there is nothing for it to say: no result to move to, and unticking
-        # the only card would just be Cancel by another name.
         self.nav = QWidget()
         nav = QHBoxLayout(self.nav)
         nav.setContentsMargins(0, 0, 0, 0)
         self.previous_button = QPushButton("◀")
         self.next_button = QPushButton("▶")
         self.position_label = QLabel()
-        self.include_box = QCheckBox("Create this card")
+        self.merge_previous_button = QPushButton("⇤ Merge into previous")
+        self.merge_next_button = QPushButton("Merge into next ⇒")
+        self.unmerge_button = QPushButton("Unmerge")
         self.action_label = QLabel()
         qconnect(self.previous_button.clicked, lambda: self._step(-1))
         qconnect(self.next_button.clicked, lambda: self._step(1))
-        qconnect(self.include_box.toggled, self._include_toggled)
+        qconnect(self.merge_previous_button.clicked, lambda: self._merge("previous"))
+        qconnect(self.merge_next_button.clicked, lambda: self._merge("next"))
+        qconnect(self.unmerge_button.clicked, self._unmerge)
         nav.addWidget(self.previous_button)
         nav.addWidget(self.position_label)
         nav.addWidget(self.next_button)
         nav.addSpacing(16)
-        nav.addWidget(self.include_box)
+        nav.addWidget(self.merge_previous_button)
+        nav.addWidget(self.merge_next_button)
+        nav.addWidget(self.unmerge_button)
         nav.addStretch()
         nav.addWidget(self.action_label)
-        self.nav.setVisible(len(self.notes) > 1)
         layout.addWidget(self.nav)
 
         editor_widget = QWidget(self)
@@ -134,8 +144,15 @@ class ReviewDialog(QDialog):
         qconnect(buttons.rejected, self.reject)
         layout.addWidget(buttons)
 
-        self._update_apply()
         self.resize(700, 620)
+
+    def _new_note(self, output: Output, notetype: dict[str, Any]) -> Note:
+        note = self.mw.col.new_note(notetype)
+        for name, value in output.note.fields.items():
+            if name in note:
+                note[name] = value
+        note.tags = list(output.note.tags)
+        return note
 
     # --- navigation --------------------------------------------------------
 
@@ -152,20 +169,18 @@ class ReviewDialog(QDialog):
 
     def _show_current(self) -> None:
         note = self.notes[self.index]
+        slot = self.proposal.slots[self.index]
         self.position_label.setText(f"Result {self.index + 1} of {len(self.notes)}")
         self.action_label.setText(
             "replaces the original"
             if self.outputs[self.index].action == "replace"
             else "new note"
         )
-        # Set without firing the toggled handler, which would rewrite the state
-        # we are only displaying.
-        self.include_box.blockSignals(True)
-        self.include_box.setChecked(self.included[self.index])
-        self.include_box.blockSignals(False)
-
         self.previous_button.setEnabled(self.index > 0)
         self.next_button.setEnabled(self.index < len(self.notes) - 1)
+        self.merge_previous_button.setEnabled(self.index > 0)
+        self.merge_next_button.setEnabled(self.index < len(self.notes) - 1)
+        self.unmerge_button.setEnabled(len(slot.parts) > 1)
         self.editor.set_note(note)
 
     def _flush(self, then: Callable[[], None]) -> None:
@@ -175,16 +190,48 @@ class ReviewDialog(QDialog):
         """
         self.editor.call_after_note_saved(then)
 
-    # --- selection ---------------------------------------------------------
+    # --- merging -------------------------------------------------------------
 
-    def _include_toggled(self, checked: bool) -> None:
-        self.included[self.index] = checked
-        self._update_apply()
+    def _merge(self, direction: str) -> None:
+        index = self.index
+        if direction == "previous":
+            lo, hi = index - 1, index + 1
+        else:
+            lo, hi = index, index + 2
+        try:
+            self.proposal.merge(index, direction)
+        except ValueError:
+            return  # button should have been disabled; ignore defensively
+        self._replace_range(lo, hi, focus_index=lo)
 
-    def _update_apply(self) -> None:
-        count = sum(self.included)
-        self.apply_button.setText(f"Apply ({count} note{'' if count == 1 else 's'})")
-        self.apply_button.setEnabled(count > 0)
+    def _unmerge(self) -> None:
+        index = self.index
+        try:
+            self.proposal.unmerge(index)
+        except ValueError:
+            return  # button should have been disabled; ignore defensively
+        self._replace_range(index, index + 1, focus_index=index)
+
+    def _replace_range(self, lo: int, hi: int, focus_index: int) -> None:
+        """Rebuild notes[lo:hi] (and self.outputs to match) from a fresh
+        Proposal.outputs() call, leaving every note outside that range as it
+        was. `focus_index` is which slot to show afterward.
+        """
+        outputs = self.proposal.outputs()
+        notetypes = self.notetypes_for(outputs)
+        if notetypes is None:
+            tooltip(
+                "Smart Edit: a notetype this change needs is no longer available.",
+                parent=self,
+            )
+            return
+        self.outputs[lo:hi] = outputs[lo:hi]
+        self.notes[lo:hi] = [
+            self._new_note(output, notetype)
+            for output, notetype in zip(outputs[lo:hi], notetypes[lo:hi])
+        ]
+        self.index = focus_index
+        self._show_current()
 
     # --- finishing ---------------------------------------------------------
 
@@ -195,14 +242,8 @@ class ReviewDialog(QDialog):
         for output, note in zip(self.outputs, self.notes):
             output.note.fields = dict(note.items())
             output.note.tags = list(note.tags)
-        outputs = [
-            output
-            for output, included in zip(self.outputs, self.included)
-            if included
-        ]
         self.accept()
-        if outputs:
-            self.on_accept(outputs)
+        self.on_accept(self.outputs)
 
     def done(self, result: int) -> None:
         saveGeom(self, GEOM_KEY)
