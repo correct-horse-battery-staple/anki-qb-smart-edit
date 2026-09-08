@@ -241,15 +241,20 @@ class ReviewDialog(QDialog):
     def _replace_range(self, lo: int, old_hi: int, focus_index: int) -> None:
         """Rebuild the notes covering the slots a merge or unmerge just changed.
 
-        `[lo, old_hi)` is the range in the *previous* self.outputs/self.notes
-        that the operation replaced. The freshly recomputed Proposal.outputs()
-        may not be the same length as before -- a merge always removes exactly
-        one slot's worth, an unmerge adds however many parts it split into, and
-        either can occasionally produce one fewer output than slots if the
-        result has no marker of its own -- so the new span's size is derived
-        from the overall length change rather than assumed. Everything outside
-        `[lo, old_hi)`, edited or not, is left untouched; Python's slice
-        assignment grows or shrinks the list to fit automatically.
+        self.outputs is always replaced wholesale with the freshly recomputed
+        Proposal.outputs() -- it is cheap, stateless data (never edited
+        directly; _collect_and_close always overwrites output.note.fields from
+        the corresponding Note before using it), so every slot_index is
+        correct by construction, everywhere, on every call. Only self.notes
+        needs the careful splice: `[lo, old_hi)` is the range in the
+        *previous* self.notes that the operation replaced, and the new span's
+        size is derived from the overall length change rather than assumed
+        (a merge always removes exactly one slot's worth, an unmerge adds
+        however many parts it split into, and either can occasionally produce
+        one fewer output than slots if the result has no marker of its own).
+        Everything in self.notes outside `[lo, old_hi)`, edited or not, is
+        left untouched -- Python's slice assignment grows or shrinks the list
+        to fit automatically.
         """
         outputs = self.proposal.outputs()
         notetypes = self.notetypes_for(outputs)
@@ -259,14 +264,15 @@ class ReviewDialog(QDialog):
                 parent=self,
             )
             return
-        new_span = (old_hi - lo) + (len(outputs) - len(self.outputs))
+        new_span = (old_hi - lo) + (len(outputs) - len(self.notes))
         new_outputs = outputs[lo : lo + new_span]
         new_notetypes = notetypes[lo : lo + new_span]
-        self.outputs[lo:old_hi] = new_outputs
+        self.outputs = outputs
         self.notes[lo:old_hi] = [
             self._new_note(output, notetype)
             for output, notetype in zip(new_outputs, new_notetypes)
         ]
+        assert self.notes, "a merge/unmerge must never leave zero results"
         self.index = min(focus_index, len(self.notes) - 1)
         self._show_current()
 
