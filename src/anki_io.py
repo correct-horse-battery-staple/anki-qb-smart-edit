@@ -3,7 +3,7 @@
 This module and `ui/` are the only places that import anki or aqt. When Anki's
 editor rewrite lands as the default, this is the file that changes.
 
-References into Anki 26.08.1 are in docs/anki-api-notes.md.
+Developed against Anki 26.08.1.
 """
 
 from __future__ import annotations
@@ -202,7 +202,7 @@ def apply_outputs(
     def op(col: Any) -> Any:
         position = col.add_custom_undo_entry(f"Smart Edit: {transition_label}")
 
-        # Per the design (docs/superpowers/specs/2026-09-04-...): if the
+        # By design: if the
         # replacement result was unticked, the original note is untouched and
         # this transfer does not run at all.
         replace_output = next((o for o in outputs if o.action == "replace"), None)

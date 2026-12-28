@@ -1,7 +1,7 @@
 """Cloze markers: {{c<N>::<text>}} and {{c<N>::<text>::<hint>}}.
 
-See docs/field-html.md §4. Marker text may contain HTML markup, so nothing here
-tries to interpret it; the only structure that matters is the ordinal, the split
+Marker text may contain HTML markup, so nothing here tries to
+interpret it; the only structure that matters is the ordinal, the split
 between text and hint, and the span the marker occupies in its source string.
 """
 

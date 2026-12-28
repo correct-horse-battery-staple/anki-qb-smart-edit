@@ -1,4 +1,4 @@
-"""T3, C -> C: split a multi-paragraph cloze. See docs/proposal.md section 4."""
+"""T3, C -> C: split a multi-paragraph cloze. See README, "How it works"."""
 
 from core.note_view import FieldRoles, NoteView
 from core.transitions.t3_split_cloze import SplitCloze

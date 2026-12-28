@@ -1,7 +1,6 @@
 """Field HTML <-> block document model.
 
-The specification this implements is docs/field-html.md; read that first. The
-short version: flatten the HTML into a flat token stream *before* looking for
+The key idea: flatten the HTML into a flat token stream *before* looking for
 block boundaries, because the breaks that separate two blocks can sit on
 opposite sides of a closing tag (`<b>this value<br></b><br>`), which defeats any
 rule based on adjacent tags or on the element tree.
@@ -117,7 +116,7 @@ def _visible(text: str) -> str:
 
 
 def tokenize(html: str) -> list[_Token]:
-    """Flatten `html` into the token stream described in field-html.md §2."""
+    """Flatten `html` into the token stream described in the module docstring."""
     tokens: list[_Token] = []
     open_stack: list[tuple[str, str]] = []  # (tag name, opening tag source)
     pos = 0

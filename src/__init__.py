@@ -98,7 +98,7 @@ def on_state_shortcuts(state: str, shortcuts: list[tuple]) -> None:
 
 
 def show_field_html() -> None:
-    """Dump the current card's field HTML. The one survivor of the M0 tooling."""
+    """Dump the current card's field HTML, for bug reports. Off unless debug_menu is set."""
     card = getattr(mw.reviewer, "card", None)
     if card is None:
         tooltip("Smart Edit: start a review to inspect a note.")
@@ -119,7 +119,8 @@ def setup() -> None:
     gui_hooks.editor_did_init_buttons.append(on_editor_buttons)
     gui_hooks.state_shortcuts_will_change.append(on_state_shortcuts)
     indicator.setup(load_config)
-    setup_menu()
+    if load_config().debug_menu:
+        setup_menu()
 
 
 if mw is not None:

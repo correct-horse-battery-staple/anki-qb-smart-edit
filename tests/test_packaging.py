@@ -73,3 +73,22 @@ def test_core_imports_nothing_from_anki():
                 continue
             for name in names:
                 assert not name.split(".")[0] in {"anki", "aqt"}, f"{path}: {name}"
+
+
+def test_the_release_zip_holds_only_add_on_files_at_its_root(tmp_path, monkeypatch):
+    import importlib.util
+    import zipfile
+
+    spec = importlib.util.spec_from_file_location("build", SRC.parent / "tools" / "build.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    monkeypatch.setattr(build, "ROOT", tmp_path)
+
+    names = zipfile.ZipFile(build.build()).namelist()
+
+    assert "__init__.py" in names and "manifest.json" in names
+    assert "core/cloze.py" in names  # forward slashes, no wrapping folder
+    for name in names:
+        assert "\\" not in name, name
+        assert "__pycache__" not in name and not name.endswith(".pyc"), name
+        assert name.split("/")[0] not in {"meta.json", "user_files"}, name

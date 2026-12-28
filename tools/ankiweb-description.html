@@ -1,0 +1,18 @@
+<!-- Paste into the AnkiWeb add-on description field. Keep in step with README.md. -->
+<b>Smart Edit</b> — one keystroke that rewrites the note in front of you into its next form, with a review dialog before anything is written.
+
+Press <b>Ctrl+Shift+E</b> (or the <b>SE</b> button) in the editor or during review:
+
+<ul>
+<li><b>Front/back → cloze.</b> The first <b>bold</b> run on the front is the "pronoun" for the answer: it becomes the hint, the back becomes the cloze, and underlined text is clozed too.</li>
+<li><b>Split extra info off the back.</b> Each extra paragraph on the back becomes its own card, paired with the answer.</li>
+<li><b>Split a long cloze note.</b> The first paragraph is the key fact; each later paragraph becomes its own note, with cloze numbers recalculated and review history moved with each fact.</li>
+</ul>
+
+The review dialog lets you step through the results, edit them in Anki's own editor, and merge or unmerge them before you press OK. Every apply is one undo step, and touched notes are tagged <code>smart-edit::*</code>.
+
+<b>Back up first</b>: Smart Edit changes notetypes, adds notes, moves review history and removes emptied cards. Try it on a few notes before using it widely.
+
+Requires Anki 26.1+. Options under Tools → Add-ons → Config.
+
+Source, documentation and bug reports: <!-- TODO: GitHub URL -->

@@ -50,7 +50,7 @@ def normalize_filtered_deck(snapshot: CardSnapshot) -> CardSnapshot:
     """A card's scheduling as it should read once removed from a filtered deck.
 
     The destination card this snapshot is written onto is never actually placed
-    in the source's filtered deck (see docs/anki-api-notes.md) -- cloning `odid`
+    in the source's filtered deck -- cloning `odid`
     verbatim would leave a row whose did/odid disagree about whether it's
     filtered. A card that wasn't in a filtered deck (odid == 0) is returned
     unchanged.

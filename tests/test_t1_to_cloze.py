@@ -1,4 +1,4 @@
-"""T1, A -> C: fold the answer into a cloze. See docs/proposal.md section 4."""
+"""T1, A -> C: fold the answer into a cloze. See README, "How it works"."""
 
 from core import cloze
 from core.note_view import FieldRoles, NoteView

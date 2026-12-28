@@ -1,5 +1,8 @@
-# Type stubs / libraries for editor autocompletion and tests.
-# These are NOT bundled with the add-on - Anki supplies them at runtime.
-anki>=23.10
-aqt>=23.10
+# Test dependencies. src/core/ imports nothing from Anki, so the test suite
+# runs on plain Python and needs only pytest.
 pytest>=8.0
+
+# Optional, for editor autocompletion of the shell code (src/__init__.py,
+# src/anki_io.py, src/ui/). Anki supplies these at runtime; they are never
+# bundled. Install the version matching the Anki you target:
+#   pip install "aqt[qt6]==<your Anki version>"

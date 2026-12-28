@@ -1,4 +1,4 @@
-"""Serialising back to field HTML. See docs/field-html.md §2, "Serialising back"."""
+"""Serialising back to field HTML."""
 
 from core.html_model import Block, Doc, Opaque, Run, SoftBreak, parse
 

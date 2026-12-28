@@ -25,6 +25,7 @@ DEFAULTS: dict[str, Any] = {
     "t1": {"extra_bold": "cloze", "back_tail": "back_extra"},
     "t2": {"split_long_blocks": False, "long_block_chars": 200},
     "t3": {"min_blocks": 3},
+    "debug_menu": False,
 }
 
 
@@ -61,6 +62,10 @@ class Config:
     @property
     def cloze_notetype(self) -> str:
         return self._get("cloze_notetype")
+
+    @property
+    def debug_menu(self) -> bool:
+        return self._get("debug_menu")
 
     @property
     def t1_extra_bold(self) -> str:

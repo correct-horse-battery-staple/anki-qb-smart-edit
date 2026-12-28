@@ -1,4 +1,4 @@
-"""Stage 1 and 2 of the parse: tokens to blocks. See docs/field-html.md §2."""
+"""Stage 1 and 2 of the parse: tokens to blocks."""
 
 from core import html_model
 

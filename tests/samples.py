@@ -1,7 +1,7 @@
-"""Real field HTML, copied verbatim from docs/proposal_responses.md.
+"""Real field HTML, copied verbatim from the author's collection.
 
 These are the acceptance fixtures for the parser: every structural rule in
-docs/field-html.md is justified by one of them. Do not tidy them up — the
+core/html_model.py is justified by one of them. Do not tidy them up — the
 `&nbsp;`, the breaks inside inline tags and the nested divs are the point.
 """
 

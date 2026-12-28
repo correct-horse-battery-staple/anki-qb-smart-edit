@@ -1,4 +1,4 @@
-"""Rules with no sample behind them. See docs/field-html.md §5.
+"""Rules with no sample behind them.
 
 No note in the collection exercises these, so they are unverified against real
 data — but they are what the parser promises, so they are pinned here.

@@ -47,3 +47,9 @@ sentence stays a single card. The answer itself is never split.
 
 **t3.min_blocks** — how many paragraphs a cloze note needs before it can be
 split.
+
+### Troubleshooting
+
+**debug_menu** — adds *Tools → Smart Edit: show field HTML*, which shows the raw
+HTML of the card being reviewed. Handy when reporting a note that Smart Edit
+handles wrongly. Takes effect after restarting Anki.

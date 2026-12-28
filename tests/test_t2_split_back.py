@@ -1,4 +1,4 @@
-"""T2, B -> A: peel the extra prose off the back. See docs/proposal.md section 4."""
+"""T2, B -> A: peel the extra prose off the back. See README, "How it works"."""
 
 from core.note_view import FieldRoles, NoteView
 from core.transitions.t2_split_back import SplitBack
