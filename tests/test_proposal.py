@@ -59,7 +59,7 @@ def test_editing_a_part_shows_up_in_its_card():
 
     proposal.parts[1].html = "was {{c9::left-handed}}"
 
-    assert proposal.outputs()[1].note.text.endswith("was {{c1::left-handed}}")
+    assert proposal.outputs()[1].note.text.endswith("was {{c2::left-handed}}")
 
 
 def test_editing_the_shared_part_shows_up_in_every_card():
@@ -73,7 +73,9 @@ def test_editing_the_shared_part_shows_up_in_every_card():
 # --- the normalisation the shared part makes possible ----------------------
 
 
-def test_the_shared_fact_is_unclozed_on_every_card_but_the_replacement():
+def test_the_shared_fact_is_unclozed_on_a_card_that_asks_more_than_one_fact():
+    # outputs[2]'s block asks one thing of its own and so keeps the shared fact
+    # clozed; see test_t3_split_cloze.py for that exception.
     proposal = SplitCloze().propose(cloze_note(samples.FISHER_TEXT))
 
     outputs = proposal.outputs()
@@ -82,11 +84,10 @@ def test_the_shared_fact_is_unclozed_on_every_card_but_the_replacement():
         "{{c1::<i>The Design of Experiments</i>}} (1935):<br>-was written by&nbsp;"
         "{{c2::Ronald Fisher}}<br><br>"
     )
-    for output in outputs[1:]:
-        assert output.note.text.startswith(
-            "<i>The Design of Experiments</i> (1935):<br>-was written by&nbsp;"
-            "Ronald Fisher<br><br>"
-        )
+    assert outputs[1].note.text.startswith(
+        "<i>The Design of Experiments</i> (1935):<br>-was written by&nbsp;"
+        "Ronald Fisher<br><br>"
+    )
 
 
 def test_a_cloze_added_to_the_shared_text_is_asked_on_the_replacement_only():

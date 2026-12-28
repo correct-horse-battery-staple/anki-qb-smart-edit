@@ -112,11 +112,12 @@ def test_an_ordinal_shared_with_the_key_fact_is_plain_text_everywhere_else():
     # not a second question.
     outputs = T3.run(cloze_note(samples.FISHER_TEXT))
 
-    for output in outputs[1:]:
-        from core import cloze
+    from core import cloze
 
-        assert "Fisher" in cloze.strip_markers(output.note.text)
-        assert not any(m.text == "Fisher" for m in cloze.find_markers(output.note.text))
+    # outputs[2]'s block has one fact of its own, so it keeps the key fact
+    # clozed and is covered by the single-fact tests instead.
+    assert "Fisher" in cloze.strip_markers(outputs[1].note.text)
+    assert not any(m.text == "Fisher" for m in cloze.find_markers(outputs[1].note.text))
 
 
 def test_the_added_notes_carry_the_key_fact_unclozed():
@@ -124,12 +125,11 @@ def test_the_added_notes_carry_the_key_fact_unclozed():
     # on every card is the thing the split exists to stop.
     outputs = T3.run(cloze_note(samples.FISHER_TEXT))
 
-    for output in outputs[1:]:
-        assert output.action == "new"
-        assert output.note.text.startswith(
-            "<i>The Design of Experiments</i> (1935):<br>-was written by&nbsp;"
-            "Ronald Fisher<br><br>"
-        )
+    assert outputs[1].action == "new"
+    assert outputs[1].note.text.startswith(
+        "<i>The Design of Experiments</i> (1935):<br>-was written by&nbsp;"
+        "Ronald Fisher<br><br>"
+    )
 
 
 def test_a_secondary_block_with_no_cloze_of_its_own_folds_into_the_previous_block():
@@ -237,7 +237,8 @@ def test_ordinal_map_is_empty_for_ordinals_that_do_not_survive_onto_a_card():
     for output in outputs:
         all_mapped.update(output.ordinal_map)
 
-    assert 2 not in {k for o in outputs[1:] for k in o.ordinal_map}
+    # c2 is stripped out of outputs[1], which takes the key fact as context.
+    assert 2 not in outputs[1].ordinal_map
     assert all_mapped == {1, 2, 3, 4, 5, 6, 7, 8}
 
 
@@ -245,3 +246,94 @@ def test_the_transition_describes_itself():
     assert T3.id == "t3"
     assert T3.label
     assert T3.description
+
+
+# --- a block with one fact of its own keeps the key fact clozed -------------
+
+
+def test_a_block_with_one_fact_of_its_own_keeps_the_key_facts_clozes():
+    # Deliberate exception to "the added notes carry the key fact unclozed":
+    # a card whose block asks one thing keeps the key fact as a question too.
+    outputs = T3.run(cloze_note(samples.FISHER_TEXT))
+
+    assert outputs[2].action == "new"
+    assert outputs[2].note.text.startswith(
+        "{{c1::<i>The Design of Experiments</i>}} (1935):<br>-was written by&nbsp;"
+        "{{c2::Ronald Fisher}}<br><br>"
+    )
+
+
+def test_a_key_ordinal_repeated_inside_a_one_fact_block_stays_clozed():
+    # The key fact is not demoted on this card, so the reason for unwrapping
+    # its other occurrences does not apply: this Fisher shares c2's card.
+    from core import cloze
+
+    outputs = T3.run(cloze_note(samples.FISHER_TEXT))
+
+    markers = cloze.find_markers(outputs[2].note.text)
+    assert [m.ordinal for m in markers] == [1, 2, 3, 2]
+    assert markers[3].text == "Fisher"
+
+
+def test_a_block_with_two_facts_of_its_own_still_takes_the_key_fact_as_context():
+    outputs = T3.run(cloze_note(samples.FISHER_TEXT))
+
+    assert outputs[1].note.text.startswith(
+        "<i>The Design of Experiments</i> (1935):<br>-was written by&nbsp;"
+        "Ronald Fisher<br><br>"
+    )
+
+
+def test_how_many_facts_a_block_has_is_counted_after_key_ordinals_are_stripped():
+    # The block has two markers, but one is the key fact's -- one fact of its
+    # own, so it keeps the key clozes.
+    note = cloze_note(
+        "{{c1::key}}<br><br>{{c2::a}} and {{c3::b}}<br><br>{{c1::key}} and {{c4::c}}"
+    )
+
+    outputs = T3.run(note)
+
+    assert outputs[1].note.text.startswith("{{c1::key}}<br><br>")
+
+
+def test_a_block_whose_only_marker_is_a_key_ordinal_is_still_dropped():
+    # Stripping used up its only marker, so it has no fact of its own to ask.
+    note = cloze_note("{{c1::key}}<br><br>{{c2::a}} {{c3::b}}<br><br>{{c1::key}} again")
+
+    outputs = T3.run(note)
+
+    assert len(outputs) == 1
+    assert outputs[0].action == "replace"
+
+
+# --- fresh_ordinals: which cards must not inherit scheduling ---------------
+
+
+def test_a_keeping_added_note_marks_the_key_facts_ordinals_fresh():
+    # Those cards are the replacement's history, not this note's; they start new.
+    outputs = T3.run(cloze_note(samples.FISHER_TEXT))
+
+    assert outputs[2].ordinal_map == {3: 1, 2: 2, 8: 3}
+    assert outputs[2].fresh_ordinals == frozenset({1, 2})
+
+
+def test_the_replacement_marks_nothing_fresh():
+    outputs = T3.run(cloze_note(samples.FISHER_TEXT))
+
+    assert outputs[0].fresh_ordinals == frozenset()
+
+
+def test_an_added_note_taking_the_key_fact_as_context_marks_nothing_fresh():
+    outputs = T3.run(cloze_note(samples.FISHER_TEXT))
+
+    assert outputs[1].fresh_ordinals == frozenset()
+
+
+def test_a_keeping_notes_ordinal_map_still_covers_every_ordinal_in_its_text():
+    # apply_outputs bails on the whole run if a map and its text disagree, so
+    # freshness must ride alongside the map rather than shorten it.
+    from core.schedule_plan import ordinal_map_is_current
+
+    outputs = T3.run(cloze_note(samples.FISHER_TEXT))
+
+    assert ordinal_map_is_current(outputs[2].note.text, outputs[2].ordinal_map)

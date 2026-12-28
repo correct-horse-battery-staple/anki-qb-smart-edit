@@ -23,6 +23,8 @@ from .core.schedule_plan import (
     ScheduleStep,
     WriteSchedule,
     build_schedule_plan,
+    carried_ordinals,
+    empty_card_steps,
     normalize_filtered_deck,
     ordinal_map_is_current,
 )
@@ -240,7 +242,7 @@ def apply_outputs(
                 for output in outputs
             ]
             destinations = [
-                (note_id, output.ordinal_map)
+                (note_id, carried_ordinals(output.ordinal_map, output.fresh_ordinals))
                 for note_id, output in zip(output_note_ids, outputs)
                 if output.ordinal_map
             ]
@@ -248,6 +250,23 @@ def apply_outputs(
                 replace_output.note.note_id, source_cards, destinations
             )
             apply_schedule_steps(col, schedule_steps)
+
+        # Last, and regardless of whether the scheduling transfer ran: the
+        # replaced note is the only one that can be left holding a card for an
+        # ordinal it no longer clozes. Reading its cards now rather than the
+        # snapshots taken earlier is what lets this stand alongside the
+        # transfer -- anything the schedule plan already deleted is gone from
+        # the note, so this finds nothing to repeat.
+        if replace_output is not None:
+            replaced = col.get_note(NoteId(replace_output.note.note_id))
+            apply_schedule_steps(
+                col,
+                empty_card_steps(
+                    note_id=int(replaced.id),
+                    text=replace_output.note.text,
+                    ords=[card.ord for card in replaced.cards()],
+                ),
+            )
 
         return col.merge_undo_entries(position)
 

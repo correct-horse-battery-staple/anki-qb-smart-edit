@@ -5,6 +5,8 @@ from core.schedule_plan import (
     DeleteCard,
     WriteSchedule,
     build_schedule_plan,
+    carried_ordinals,
+    empty_card_steps,
     normalize_filtered_deck,
     ordinal_map_is_current,
 )
@@ -189,3 +191,76 @@ def test_normalize_filtered_deck_resolves_a_filtered_snapshot():
     assert normalized.due == 555
     assert normalized.odid == 0
     assert normalized.odue == 0
+
+
+def test_a_card_whose_ordinal_the_text_no_longer_clozes_is_deleted():
+    steps = empty_card_steps(
+        note_id=1,
+        text="{{c1::key}} fact, {{c2::and}} one more",
+        ords=[0, 1, 2, 3],
+    )
+
+    assert steps == [DeleteCard(note_id=1, ord=2), DeleteCard(note_id=1, ord=3)]
+
+
+def test_cards_matching_the_texts_ordinals_produce_no_steps():
+    steps = empty_card_steps(
+        note_id=1,
+        text="{{c1::key}} fact, {{c2::and}} one more",
+        ords=[0, 1],
+    )
+
+    assert steps == []
+
+
+def test_text_with_no_markers_deletes_nothing_rather_than_emptying_the_note():
+    # Every card would be "empty", and removing the last card removes the note.
+    steps = empty_card_steps(note_id=1, text="no clozes at all", ords=[0, 1])
+
+    assert steps == []
+
+
+def test_an_ordinal_the_text_clozes_with_no_card_yet_is_ignored():
+    # Anki generates the card for a newly added ordinal; nothing to delete.
+    steps = empty_card_steps(note_id=1, text="{{c1::a}} {{c2::b}}", ords=[0])
+
+    assert steps == []
+
+
+def test_a_repeated_ordinal_keeps_its_single_card():
+    steps = empty_card_steps(note_id=1, text="{{c1::a}} and {{c1::a}} again", ords=[0, 1])
+
+    assert steps == [DeleteCard(note_id=1, ord=1)]
+
+
+def test_a_gap_in_the_texts_ordinals_keeps_the_cards_that_are_still_clozed():
+    # Nothing renumbers here: c1 and c3 are what the text asks, so ord 1 goes.
+    steps = empty_card_steps(note_id=1, text="{{c1::a}} {{c3::c}}", ords=[0, 1, 2])
+
+    assert steps == [DeleteCard(note_id=1, ord=1)]
+
+
+def test_carried_ordinals_drops_the_ones_marked_fresh():
+    # T3's keeping card: the key fact's ordinals stay in the map so the
+    # currency check still passes, but their cards start new.
+    assert carried_ordinals({3: 1, 2: 2, 8: 3}, frozenset({1, 2})) == {8: 3}
+
+
+def test_carried_ordinals_keeps_the_whole_map_when_nothing_is_fresh():
+    assert carried_ordinals({6: 1, 7: 2}, frozenset()) == {6: 1, 7: 2}
+
+
+def test_a_destination_carrying_only_some_ordinals_leaves_the_rest_unscheduled():
+    snap_a = snapshot(due=1)
+    snap_b = snapshot(due=2)
+
+    steps = build_schedule_plan(
+        source_note_id=1,
+        source_cards={0: snap_a, 1: snap_b},
+        # Added note 2 keeps old ordinal 1 clozed but does not carry it.
+        destinations=[(1, {1: 1, 2: 2}), (2, {2: 1})],
+    )
+
+    assert [step for step in steps if step.note_id == 2] == [
+        WriteSchedule(note_id=2, ord=0, snapshot=snap_b)
+    ]

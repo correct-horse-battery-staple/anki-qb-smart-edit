@@ -57,6 +57,15 @@ class Output:
     # dialog's merge/unmerge controls -- None for an output not derived from
     # any single slot (T2's replacement, built from the shared answer alone).
     slot_index: int | None = None
+    # Ordinals on *this* note (already renumbered) whose card must not inherit
+    # scheduling, even though ordinal_map says where they came from. T3 uses it
+    # for a key fact that stays clozed on an added note: the original's history
+    # for that fact belongs to the note being replaced, and cloning it would
+    # leave a never-seen card due as if it had been reviewed. The map stays
+    # complete regardless -- ordinal_map_is_current compares it against the
+    # text, so shortening it would read as a stale map and disable the
+    # scheduling transfer for the whole run.
+    fresh_ordinals: frozenset[int] = field(default_factory=frozenset)
 
 
 class Transition(Protocol):

@@ -13,6 +13,7 @@ snapshot, and which now-unneeded rows should go.
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from . import cloze
@@ -88,6 +89,24 @@ def ordinal_map_is_current(text: str, ordinal_map: dict[int, int]) -> bool:
     return set(cloze.ordinals_in_order(text)) == set(ordinal_map.values())
 
 
+def carried_ordinals(
+    ordinal_map: dict[int, int], fresh_ordinals: frozenset[int]
+) -> dict[int, int]:
+    """The part of an output's ordinal map that should inherit scheduling.
+
+    An output can keep a fact clozed without being the note that earned its
+    review history -- T3 does this for a key fact that stays a question on an
+    added card. Such an ordinal has to stay in the map, which is checked
+    against the text by ordinal_map_is_current, but must not become a
+    destination here, so the card Anki generates for it is simply left alone.
+    """
+    return {
+        original: renumbered
+        for original, renumbered in ordinal_map.items()
+        if renumbered not in fresh_ordinals
+    }
+
+
 def build_schedule_plan(
     source_note_id: int,
     source_cards: dict[int, CardSnapshot],
@@ -128,3 +147,24 @@ def build_schedule_plan(
             steps.append(DeleteCard(note_id=source_note_id, ord=ord_))
 
     return steps
+
+
+def empty_card_steps(note_id: int, text: str, ords: Iterable[int]) -> list[DeleteCard]:
+    """The cards on `note_id` whose ordinal `text` no longer clozes.
+
+    Anki generates a card for each new ordinal when a note is written, but it
+    never removes the card for one that went away -- that is what Tools > Empty
+    Cards is for. A split renumbers downwards, so the original note is left
+    holding a card per ordinal it shed, and this is the final step that drops
+    them.
+
+    Deliberately reads the cards the note actually has rather than the
+    snapshots the split started from, so it composes with `build_schedule_plan`:
+    anything that plan already deleted is simply not in `ords`.
+    """
+    kept = {ordinal - 1 for ordinal in cloze.ordinals_in_order(text)}
+    if not kept:
+        # Every card would count as empty, and removing a note's last card
+        # removes the note. Nothing to keep means this is not our call to make.
+        return []
+    return [DeleteCard(note_id=note_id, ord=ord_) for ord_ in sorted(ords) if ord_ not in kept]

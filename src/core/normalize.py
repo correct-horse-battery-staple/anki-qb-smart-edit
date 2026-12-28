@@ -27,6 +27,10 @@ of the part alone:
 
     assembled ordinals in order: 6, 7  ->  map 6->1, 7->2
 
+An added note whose part asks only one fact of its own is the exception: it is
+handed the shared text with its markers intact, so its numbering starts from
+those instead, exactly as the replacement's does.
+
 The note T3 replaces keeps the key fact clozed, and the same guarantee covers
 those markers — as it covers anything you cloze in the shared text by editing it
 in the dialog. Being read first, they take the lowest numbers, and no ticking or
