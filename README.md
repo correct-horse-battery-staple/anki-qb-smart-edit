@@ -19,7 +19,7 @@ Requires **Anki 26.1 or later**.
 - **From AnkiWeb:** *Tools → Add-ons → Get Add-ons…* and enter the code from the
   [AnkiWeb page](https://ankiweb.net/shared/addons). <!-- TODO: link + code once listed -->
 - **From a file:** download `smart_edit.ankiaddon` from the
-  [Releases](../../releases) page, then *Tools → Add-ons → Install from file…*.
+  [Releases](https://github.com/correct-horse-battery-staple/anki-qb-smart-edit/releases) page, then *Tools → Add-ons → Install from file…*.
 
 Restart Anki afterwards.
 

@@ -3,5 +3,6 @@
   "name": "Smart Edit",
   "human_version": "0.1.0",
   "min_point_version": 260100,
+  "homepage": "https://github.com/correct-horse-battery-staple/anki-qb-smart-edit",
   "conflicts": []
 }
