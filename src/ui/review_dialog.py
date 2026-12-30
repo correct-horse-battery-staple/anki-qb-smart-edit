@@ -73,7 +73,7 @@ class ReviewDialog(QDialog):
         self.on_accept = on_accept
         self.index = 0
 
-        self.setWindowTitle(f"Smart Edit — {transition.label}")
+        self.setWindowTitle(f"QB Smart Edit — {transition.label}")
         self._build()
         restoreGeom(self, GEOM_KEY)
 
@@ -260,7 +260,7 @@ class ReviewDialog(QDialog):
         notetypes = self.notetypes_for(outputs)
         if notetypes is None:
             tooltip(
-                "Smart Edit: a notetype this change needs is no longer available.",
+                "QB Smart Edit: a notetype this change needs is no longer available.",
                 parent=self,
             )
             return

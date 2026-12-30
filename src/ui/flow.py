@@ -46,7 +46,7 @@ def run_on_note(
         chosen = applicable[0]
     else:
         index = chooseList(
-            "Smart Edit — which change?",
+            "QB Smart Edit — which change?",
             [transition.label for transition in applicable],
             parent=parent,
         )
@@ -70,7 +70,7 @@ def run_on_note(
                 notetype = anki_io.notetype_by_name(mw.col, output.convert_to)
                 if notetype is None:
                     tooltip(
-                        f"Smart Edit: no notetype called “{output.convert_to}”. "
+                        f"QB Smart Edit: no notetype called “{output.convert_to}”. "
                         "Set cloze_notetype in the add-on config.",
                         parent=parent,
                     )
@@ -101,7 +101,7 @@ def run_on_note(
 
 
 def _applied(count: int, on_applied: Callable[[], None] | None) -> None:
-    tooltip(f"Smart Edit: {count} note(s) written.")
+    tooltip(f"QB Smart Edit: {count} note(s) written.")
     if on_applied is not None:
         on_applied()
 
@@ -117,4 +117,4 @@ def _why_not(verdicts: list[tuple[Any, Any]]) -> str:
         f"&nbsp;&nbsp;✗ {transition.label} — {verdict.reason}"
         for transition, verdict in verdicts
     ]
-    return "<b>Smart Edit: no change applies to this note.</b><br>" + "<br>".join(lines)
+    return "<b>QB Smart Edit: no change applies to this note.</b><br>" + "<br>".join(lines)

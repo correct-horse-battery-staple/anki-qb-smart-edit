@@ -23,7 +23,7 @@ def run_from_reviewer(mw: Any, config: Config) -> None:
     reviewer = mw.reviewer
     card = getattr(reviewer, "card", None)
     if card is None:
-        tooltip("Smart Edit: no card is being shown.")
+        tooltip("QB Smart Edit: no card is being shown.")
         return
 
     note = card.note()

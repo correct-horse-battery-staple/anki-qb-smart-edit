@@ -59,11 +59,11 @@ def refresh(editor: Any, config: Config) -> None:
 
     if applicable:
         state = "ready"
-        label = f"Smart Edit: {len(applicable)}"
+        label = f"QB Smart Edit: {len(applicable)}"
         tooltip = "Available:\n" + "\n".join(f"• {t.label}" for t in applicable)
     else:
         state = "idle"
-        label = "Smart Edit"
+        label = "QB Smart Edit"
         tooltip = "Nothing applies to this note:\n" + "\n".join(
             f"✗ {transition.label} — {verdict.reason}" for transition, verdict in verdicts
         )

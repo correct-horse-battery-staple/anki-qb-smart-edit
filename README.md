@@ -28,7 +28,7 @@ Restart Anki afterwards.
 In the editor (Browse, Add, or Edit Current), press **`Ctrl+Shift+E`** or click
 the **SE** button. During review the same shortcut works on the current card.
 
-Smart Edit works out which rewrite applies. If more than one does, it asks
+QB Smart Edit works out which rewrite applies. If more than one does, it asks
 which. A review dialog then shows every note the rewrite would produce:
 
 - step through the results with the arrows,
@@ -39,11 +39,11 @@ which. A review dialog then shows every note the rewrite would produce:
 A small badge in the corner of the editor shows whether anything applies to the
 current note; hover it for the reason.
 
-**Undo:** each apply is a single undo step — *Edit → Undo Smart Edit*.
+**Undo:** each apply is a single undo step — *Edit → Undo QB Smart Edit*.
 Rewritten and new notes are tagged `smart-edit::t1` etc., so
-`tag:smart-edit::*` in the browser finds everything Smart Edit has touched.
+`tag:smart-edit::*` in the browser finds everything QB Smart Edit has touched.
 
-> **Back up first.** Smart Edit changes notetypes, adds notes, moves review
+> **Back up first.** QB Smart Edit changes notetypes, adds notes, moves review
 > history between cards and removes cards it has emptied. It is undoable and
 > every change goes through the review dialog, but try it on a few notes — or on
 > a copy of your profile — before using it widely.
@@ -114,7 +114,7 @@ devised the {{c3::exact}} test, which uses the {{c4::hypergeometric}} distributi
 
 ## Configuration
 
-*Tools → Add-ons → Smart Edit → Config.* Every option is described next to the
+*Tools → Add-ons → QB Smart Edit → Config.* Every option is described next to the
 editor ([`src/config.md`](src/config.md)). The ones most people change:
 
 | Option | Default | |

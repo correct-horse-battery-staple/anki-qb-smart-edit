@@ -1,4 +1,4 @@
-"""Smart Edit — the Anki entry point.
+"""QB Smart Edit — the Anki entry point.
 
 Deliberately boring: it wires hooks to the flow in `ui/` and does nothing else.
 Anki imports this file once, at startup, so every change needs a restart.
@@ -39,7 +39,7 @@ def run_from_editor(editor: Any) -> None:
     def then() -> None:
         note_id = anki_io.note_id_of(editor)
         if note_id is None:
-            tooltip("Smart Edit: add this note first, then edit it.")
+            tooltip("QB Smart Edit: add this note first, then edit it.")
             return
         note = mw.col.get_note(note_id)
         run_on_note(
@@ -56,7 +56,7 @@ def run_from_editor(editor: Any) -> None:
 def is_our_own_editor(editor: Any) -> bool:
     """True for the editor inside our own review dialog.
 
-    Smart Edit has nothing to offer there: those notes are unsaved proposals,
+    QB Smart Edit has nothing to offer there: those notes are unsaved proposals,
     not notes in the collection, so neither the button nor the shortcut should
     appear.
     """
@@ -101,7 +101,7 @@ def show_field_html() -> None:
     """Dump the current card's field HTML, for bug reports. Off unless debug_menu is set."""
     card = getattr(mw.reviewer, "card", None)
     if card is None:
-        tooltip("Smart Edit: start a review to inspect a note.")
+        tooltip("QB Smart Edit: start a review to inspect a note.")
         return
     note = card.note()
     dump = "\n\n".join(f"--- {name} ---\n{value}" for name, value in note.items())

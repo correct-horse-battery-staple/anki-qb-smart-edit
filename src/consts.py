@@ -1,1 +1,1 @@
-ADDON_NAME = "Smart Edit"
+ADDON_NAME = "QB Smart Edit"

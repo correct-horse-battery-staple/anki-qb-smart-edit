@@ -1,4 +1,4 @@
-## Smart Edit
+## QB Smart Edit
 
 **shortcut** — the key that offers a rewrite, in the editor and (if enabled)
 during review. `Ctrl+E` is not available: Anki uses it for *Add Notes* in the
@@ -50,6 +50,6 @@ split.
 
 ### Troubleshooting
 
-**debug_menu** — adds *Tools → Smart Edit: show field HTML*, which shows the raw
-HTML of the card being reviewed. Handy when reporting a note that Smart Edit
+**debug_menu** — adds *Tools → QB Smart Edit: show field HTML*, which shows the raw
+HTML of the card being reviewed. Handy when reporting a note that QB Smart Edit
 handles wrongly. Takes effect after restarting Anki.

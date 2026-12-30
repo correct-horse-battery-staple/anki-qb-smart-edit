@@ -190,7 +190,7 @@ def apply_outputs(
 
     Adding several notes and updating one would otherwise be several undo steps
     with a half-applied collection in between. Anki lets us open a named undo
-    entry, do all the work, and merge everything into it, so one Smart Edit is
+    entry, do all the work, and merge everything into it, so one QB Smart Edit is
     one step in the undo history.
     """
     plan = build_plan(
@@ -200,7 +200,7 @@ def apply_outputs(
     )
 
     def op(col: Any) -> Any:
-        position = col.add_custom_undo_entry(f"Smart Edit: {transition_label}")
+        position = col.add_custom_undo_entry(f"QB Smart Edit: {transition_label}")
 
         # By design: if the
         # replacement result was unticked, the original note is untouched and

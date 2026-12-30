@@ -15,4 +15,4 @@ First public release.
   Anki's own editor, merge or unmerge results.
 - Works from the editor (button or `Ctrl+Shift+E`) and during review.
 - Editor badge showing whether a rewrite applies to the current note.
-- Every change is one undo step (*Edit → Undo Smart Edit*).
+- Every change is one undo step (*Edit → Undo QB Smart Edit*).

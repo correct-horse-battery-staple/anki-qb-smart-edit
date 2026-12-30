@@ -1,4 +1,4 @@
-// The Smart Edit badge. Python calls smartEditIndicator(state, label, tooltip)
+// The QB Smart Edit badge. Python calls smartEditIndicator(state, label, tooltip)
 // from ui/indicator.py whenever the note changes; everything here is display.
 
 (function () {
