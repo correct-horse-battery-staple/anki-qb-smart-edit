@@ -1,4 +1,10 @@
-# Smart Edit for Anki
+# QB Smart Edit for Anki
+
+A tool for handling three common workflows:
+
+1. transform a front/back card into a cloze
+2. create new front/back cards using extra information on the back of an existing one
+3. split a cloze
 
 One keystroke that rewrites the note in front of you into its next form —
 front/back into cloze, extra information split onto its own cards, a long cloze
@@ -67,6 +73,19 @@ Needs a back with more than one paragraph. The first paragraph is the answer;
 each later paragraph becomes its own front/back card, with that paragraph on
 the front and the answer on the back. The original keeps just the answer.
 
+```
+Front: <question>
+Back:  Carolee Schneemann (1964)
+
+       extra fact A
+
+       extra fact B
+
+  →  original: <question> / Carolee Schneemann (1964)
+  →  new:      extra fact A / Carolee Schneemann (1964)
+  →  new:      extra fact B / Carolee Schneemann (1964)
+```
+
 ### T3 — split a long cloze note
 
 Needs a cloze note with at least three paragraphs. The first paragraph is the
@@ -105,12 +124,6 @@ editor ([`src/config.md`](src/config.md)). The ones most people change:
 | `field_roles` | `Front`/`Back`, `Text`/`Back Extra` | map your own field names |
 | `enable_in_reviewer` | `true` | |
 | `t3.min_blocks` | `3` | paragraphs needed before T3 applies |
-
-## Reporting a problem
-
-Open an [issue](../../issues) with the note's field HTML. To get it, set
-`"debug_menu": true` in the config, restart Anki, and use
-*Tools → Smart Edit: show field HTML* while reviewing the card.
 
 ## Development
 
