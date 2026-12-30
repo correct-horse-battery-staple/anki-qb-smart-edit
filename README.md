@@ -43,8 +43,8 @@ current note; hover it for the reason.
 Rewritten and new notes are tagged `smart-edit::t1` etc., so
 `tag:smart-edit::*` in the browser finds everything QB Smart Edit has touched.
 
-> **Back up first.** QB Smart Edit changes notetypes, adds notes, moves review
-> history between cards and removes cards it has emptied. It is undoable and
+> **Back up first.** QB Smart Edit changes notetypes, adds notes, moves card
+> scheduling between cards and removes cards it has emptied. It is undoable and
 > every change goes through the review dialog, but try it on a few notes — or on
 > a copy of your profile — before using it widely.
 
@@ -99,7 +99,7 @@ introduced the {{c2::null hypothesis}}
 
 devised the {{c3::exact}} test, which uses the {{c4::hypergeometric}} distribution
 
-  →  {{c1::Ronald Fisher}} wrote ...        (the original note, keeps its history)
+  →  {{c1::Ronald Fisher}} wrote ...        (the original note, keeps its cards)
      introduced the {{c2::null hypothesis}}
 
   →  Ronald Fisher wrote ...                (a new note; key fact as context)
@@ -107,7 +107,10 @@ devised the {{c3::exact}} test, which uses the {{c4::hypergeometric}} distributi
 ```
 
 - The original note becomes the first result and keeps its id and scheduling.
-- Each fact's review history moves with it to the note it ends up on.
+- Each fact's scheduling (due date, interval, ease, reps, lapses, suspended or
+  buried) moves with it to the note it ends up on. Its Card Info review log does
+  not, and neither does FSRS memory state (stability and difficulty), so FSRS
+  users should expect moved cards' next intervals to be less tailored at first.
 - A paragraph with no cloze of its own rides along with the one before it.
 - A new note that asks only one thing of its own keeps the key fact clozed too,
   as a fresh card.

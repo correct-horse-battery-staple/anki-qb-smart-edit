@@ -26,9 +26,8 @@ class CardSnapshot:
     Covers interval, ease, due date, reps/lapses, suspended/buried state, and
     filtered-deck membership -- a card that was suspended, buried, or sitting
     in a filtered deck should still be that way after the split. Does NOT
-    cover FSRS's memory-state fields (not all Anki versions even have them;
-    this add-on's floor is min_point_version 231000 / Anki 23.10) or revlog
-    rows: Anki has no public API to migrate review-log entries onto a
+    cover FSRS's memory-state fields (stability, difficulty) or
+    revlog rows: Anki has no public API to migrate review-log entries onto a
     different card id, so a transferred card's Card Info review history
     starts empty even though its scheduling state carries over.
     """
